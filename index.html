@@ -7,12 +7,13 @@
 <meta name="description" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
 <link rel="icon" href="img/faima.png">
 <link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
 <header class="bar">
   <div class="wrap bar-in">
     <div class="brand"><span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span><span class="logo">Orar FAIMA</span><span class="sub">sem. 2 · 2026–2027</span></div>
-    <div class="who" id="who"></div>
+    <div class="who"><div class="who" id="who"></div><button id="tema" type="button"></button></div>
   </div>
 </header>
 <div class="demo">Versiune de test pe <b>date simulate</b>: nume, săli și orare sunt fictive.</div>

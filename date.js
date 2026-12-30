@@ -10,6 +10,8 @@ function mesaj(e) {
   if (/email not confirmed/i.test(m)) return "Contul nu este încă confirmat. Scrieți administratorului.";
   if (/rate limit|too many/i.test(m)) return "Prea multe încercări. Așteptați câteva minute.";
   if (/failed to fetch|networkerror|load failed/i.test(m)) return "Nu se poate ajunge la baza de date. Verificați conexiunea la internet.";
+  if (/different from the old|same_password/i.test(m)) return "Parola nouă trebuie să fie diferită de cea veche.";
+  if (/weak|password should/i.test(m)) return "Parola nouă este prea simplă. Folosiți cel puțin 8 caractere, cu litere și cifre.";
   if (/jwt|refresh token/i.test(m)) return "Sesiunea a expirat. Ieșiți și intrați din nou în cont.";
   return m;
 }
@@ -30,6 +32,16 @@ export async function autentifica(email, parola) {
   if (!email.trim() || !parola) return { eroare: "Scrieți emailul și parola." };
   const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: parola });
   return error ? { eroare: mesaj(error) } : {};
+}
+
+// Parola veche se verifică printr-o autentificare nouă, ca nimeni să nu o poată schimba de pe un calculator lăsat deschis.
+export async function schimbaParola(veche, noua) {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
+  const v = await sb.auth.signInWithPassword({ email: data.session.user.email, password: veche });
+  if (v.error) throw new Error(/invalid login credentials/i.test(v.error.message) ? "Parola actuală nu este corectă." : mesaj(v.error));
+  const { error } = await sb.auth.updateUser({ password: noua, current_password: veche });
+  if (error) throw new Error(mesaj(error));
 }
 
 // scope local: ieșirea de aici nu închide sesiunile de pe alte dispozitive

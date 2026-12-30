@@ -14,7 +14,7 @@ h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px}h3{font-size:17px}
 .bar-in{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.logo{font-size:26px}.sub{opacity:.85;font-size:14px}
 .who{display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap}
-.who button{background:transparent;color:#fff;border:1px solid #ffffff88}
+.who button{min-height:40px;background:transparent;color:#fff;border:1px solid #ffffff88}
 .demo{background:var(--pale);color:var(--muted);font-size:13px;text-align:center;padding:6px 16px}
 main{padding-block:24px 60px}
 .muted{color:var(--muted)}
@@ -139,7 +139,7 @@ dialog.mutare::backdrop{background:#0008}
 .mt-sus{justify-content:space-between;flex-wrap:nowrap;align-items:start}.mt-sus h2{margin:0}
 .mt .slot{font-size:12.5px;line-height:1.35;min-height:58px;padding:6px 8px}
 .mt .liber{cursor:pointer;background:light-dark(#e3f3e6,#17351f)}.mt .liber:hover{filter:brightness(.96)}
-.mt .ocupat{color:var(--muted);background:var(--pale)}.mt .ales{outline:3px solid #F2C811;outline-offset:-3px}
+.mt .compromis{background:light-dark(#fdf1bf,#4a3d0c)}.mt .ocupat{color:var(--muted);background:light-dark(#fbe9e9,#341519)}.k-liber{background:light-dark(#e3f3e6,#17351f)}.k-comp{background:light-dark(#fdf1bf,#4a3d0c)}.k-ocup{background:light-dark(#fbe9e9,#341519)}.legenda .sw{display:inline-block;width:12px;height:12px;vertical-align:-1px}.mt .ales{outline:3px solid #F2C811;outline-offset:-3px}
 .mt .sw{display:inline-block;width:10px;height:10px;vertical-align:-1px}
 .mt-jos{margin-top:14px}.efect{margin:10px 0 0;padding-left:20px;font-size:14px}.efect .rau{color:var(--mut)}.efect .bun{color:var(--nou)}
 @media screen and (max-width:760px){dialog.mutare{padding:14px}}
@@ -148,6 +148,9 @@ dialog.mutare::backdrop{background:#0008}
 #i-comp h3{margin-top:28px}
 
 .termen .row{margin-top:10px;align-items:end}.lipsa{color:var(--mut)}
+@media screen and (max-width:760px){.who{gap:8px}.who .who{display:contents}.who button{font-size:14px;padding:0 10px}}
+.sect{margin-top:36px}#s-locuri{width:120px}
+dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:flex;flex-direction:column;gap:6px;align-items:stretch}dialog.parola label{font-size:14px;font-weight:500;margin-top:6px}
 .unelte{margin-top:12px}.doar-print{display:none}
 /* pe hârtie: A4 culcat, doar orarul, mereu pe fond alb */
 @page{size:A4 landscape;margin:8mm}
