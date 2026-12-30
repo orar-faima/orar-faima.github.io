@@ -30,7 +30,7 @@ export const LIMITE = { la_rand: 5, ore_studenti: 10, ore_cadre: 8 }; // interva
 // Întoarce [{ cine, zi, ore, la_rand, saptamani }]; facultativele nu se pun la socoteala semigrupei.
 export function zileIncarcate(rezultat, date) {
   const out = [];
-  const verifica = (cine, l, maxOre) => {
+  const verifica = (cine, l, maxOre, cheie) => {
     for (let zi = 1; zi <= 5; zi++) {
       const masoara = (sapt) => {
         const ocupat = new Set(l.filter((r) => r.zi === zi && (r.saptamani === "toate" || r.saptamani === sapt)).map((r) => r.slot));
@@ -39,13 +39,31 @@ export function zileIncarcate(rezultat, date) {
         return { ore: ocupat.size * 2, la_rand: max, rau: ocupat.size * 2 > maxOre || max >= LIMITE.la_rand };
       };
       const i = masoara("impare"), p = masoara("pare"), x = i.rau && (!p.rau || i.ore >= p.ore) ? i : p;
-      if (x.rau) out.push({ cine, zi, ore: x.ore, la_rand: x.la_rand, saptamani: i.rau && p.rau ? "toate" : i.rau ? "impare" : "pare" });
+      if (x.rau) out.push({ cine, ...cheie, zi, ore: x.ore, la_rand: x.la_rand, saptamani: i.rau && p.rau ? "toate" : i.rau ? "impare" : "pare" });
     }
   };
   const R = rezultat.filter((r) => r.zi);
-  for (const s of date.semigrupe) verifica(`Semigrupa ${s.cod}`, R.filter((r) => !r.facultativ && r.semigrupe.includes(s.id)), LIMITE.ore_studenti);
-  for (const c of date.cadre_didactice) verifica(`${c.grad} ${c.prenume} ${c.nume}`, R.filter((r) => r.cadru_id === c.id), LIMITE.ore_cadre);
+  for (const s of date.semigrupe) verifica(`Semigrupa ${s.cod}`, R.filter((r) => !r.facultativ && r.semigrupe.includes(s.id)), LIMITE.ore_studenti, { semigrupa_id: s.id });
+  for (const c of date.cadre_didactice) verifica(`${c.grad} ${c.prenume} ${c.nume}`, R.filter((r) => r.cadru_id === c.id), LIMITE.ore_cadre, { cadru_id: c.id });
   return out;
+}
+
+// activitățile care cad într-o zi prea încărcată (pentru semnul din grilă)
+export function activitatiIncarcate(rezultat, date) {
+  const out = new Set();
+  for (const x of zileIncarcate(rezultat, date)) for (const r of rezultat)
+    if (r.zi === x.zi && (x.saptamani === "toate" || r.saptamani === "toate" || r.saptamani === x.saptamani) && (x.cadru_id ? r.cadru_id === x.cadru_id : !r.facultativ && r.semigrupe.includes(x.semigrupa_id))) out.add(r.activitate_id);
+  return out;
+}
+
+// ---------------------------------------------------------------- orele de vârf: 30 de intervale, cât la sută din săli (active) sau din cadre sunt ocupate, în medie pe săptămână
+export function harta(rezultat, date, ce) {
+  const total = ce === "sali" ? date.sali.filter((s) => s.activa).length : date.cadre_didactice.length;
+  return Array.from({ length: 30 }, (_, i) => {
+    const n = (sapt) => new Set(rezultat.filter((r) => r.zi && r.interval_id === i + 1 && (r.saptamani === "toate" || r.saptamani === sapt)).map((r) => (ce === "sali" ? r.sala : r.cadru_id))).size;
+    const ocupate = (n("impare") + n("pare")) / 2;
+    return { interval_id: i + 1, ocupate, total, procent: Math.round((100 * ocupate) / total) };
+  });
 }
 
 // ---------------------------------------------------------------- o sală care nu poate fi folosită într-o zi

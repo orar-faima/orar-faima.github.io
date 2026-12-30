@@ -4,7 +4,7 @@ import { AN_UNIVERSITAR, SEMESTRU, DATE_SIMULATE } from "./config.js";
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
 const ORE = ["08:00–09:50", "10:00–11:50", "12:00–13:50", "14:00–15:50", "16:00–17:50", "18:00–19:50"];
-const CUL_TIP = { C: "F3DDE5", S: "FDF1BF", L: "E2EFE6", P: "E8E4F4" };
+const CUL_TIP = { C: "E3EEFA", S: "E2F1E5", L: "ECE5F8", P: "F9E3EC" };
 const CUL_STARE = { "neschimbată": "FFFFFF", "altă sală": "FFF2CC", "altă săptămână (pare/impare)": "FFF2CC", "mutată (altă zi/oră)": "F8CBAD", "nouă": "C6EFCE", "neplasată": "FF9999" };
 const CUL_PREF = { verde: "C6EFCE", portocaliu: "FCE4D6", rosu: "FF9999" };
 const linie = { style: "thin", color: { argb: "FF999999" } }, CHENAR = { top: linie, left: linie, bottom: linie, right: linie };

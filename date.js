@@ -64,6 +64,9 @@ export const seteazaSemestrul = (s) => apel("seteaza_semestrul", { p_inceput: s.
 export const seteazaLinkPublic = (pornit) => apel("seteaza_link_public", { p_pornit: pornit });
 // orarul publicat al unei grupe sau semigrupe, fără cont; null = linkurile sunt oprite sau codul nu există
 export const orarPublic = (cod) => apelOptional("orar_public", { p_cod: cod });
+// tot orarul publicat, fără cont, pentru căutare și ecranul din hol (scriptul 10); null = oprit
+export const programPublic = () => (sb ? apelOptional("program_public") : Promise.resolve(null));
+export const seteazaCautarePublica = (pornit) => apel("seteaza_cautare_publica", { p_pornit: pornit });
 
 // iso sau null (fără termen); doar administratorul
 export async function seteazaTermen(iso) { return apel("seteaza_termen_preferinte", { p_termen: iso }); }

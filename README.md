@@ -29,3 +29,10 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - **Listă pe zile**, începând cu ziua de azi: mereu pe telefon, la cerere pe calculator.
 - **Programul zilei** (administrator): orele dintr-o dată, pe intervale și săli, cu ecran complet și printare.
 - **O sală nu poate fi folosită** (Săli și încărcare): orele afectate și sălile potrivite libere. Nu schimbă orarul.
+
+## Pagini fără cont și aspect (31.12.2026)
+- **?cauta** și **?azi**: căutare după materie sau profesor și programul zilei, fără cont. Se pornesc din Setări, după `10_cautare_publica.sql`.
+- **Panoul din dreapta**: detaliile unei ore; administratorul poate muta direct în locurile care nu înrăutățesc orarul.
+- **Aspect**: comutatoare ținute minte în browser (`localStorage`, cheia `aspect`); lista lor este constanta `ASPECT` din `app.js`.
+- **Orele de vârf** (Săli și încărcare): cât la sută din săli și din cadre sunt ocupate în fiecare interval.
+- După orice modificare a fișierelor, `versiune.py` pune o versiune nouă în `index.html`, ca browserul să nu amestece fișiere vechi cu noi.
