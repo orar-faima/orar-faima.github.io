@@ -137,3 +137,4 @@ dialog.mutare::backdrop{background:#0008}
 @media(max-width:760px){dialog.mutare{padding:14px}}
 .mt-jos{position:sticky;bottom:-20px;background:var(--bg);padding-block:10px 20px;margin-bottom:-20px;border-top:1px solid var(--line)}.mt-jos .row{margin-top:0}
 @media(max-width:760px){.mt .slot{flex-wrap:nowrap;min-height:0}.mt-jos{bottom:-14px;margin-bottom:-14px;padding-block:8px 14px}}
+#i-comp h3{margin-top:28px}

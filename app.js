@@ -1,4 +1,4 @@
-import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar } from "./date.js";
+import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica } from "./date.js";
 import { locuri, muta, esteBisaptamanala } from "./mutare.js";
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
@@ -25,13 +25,13 @@ async function porneste() {
   indexeaza();
   user = c.rol === "admin" ? { rol: "admin" } : c.rol === "profesor" ? { rol: "profesor", id: c.cadru_id }
     : { rol: "student", id: D.studenti[0].nr_matricol };
-  ultim = null; pasi = []; ciorna = null; tab = null;
+  ultim = vazut = null; pasi = []; ciorna = null; tab = null;
   document.body.classList.remove("acasa");
   deseneaza();
 }
 async function iesi() {
   await iesire();
-  D = ORAR = user = tab = ultim = ciorna = null; pasi = [];
+  D = ORAR = user = tab = ultim = vazut = ciorna = null; pasi = [];
   login();
 }
 
@@ -54,16 +54,16 @@ function deseneaza() {
     : (() => { const s = ix.stud.get(user.id); return `${s.prenume} ${s.nume} · ${ix.sg.get(s.semigrupa_id).cod}`; })();
   who.innerHTML = `<span>${esc(nume)}</span><button id="iesire">Ieșire</button>`;
   $("iesire").onclick = iesi;
-  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"]]
+  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"], ["ist", "Istoric"]]
     : user.rol === "profesor" ? [["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"]] : [["orarmeu", "Orarul meu"]];
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   $("app").innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}</div><section id="vz"></section>`;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; deseneaza(); }));
-  if (!ORAR && !(ultim && user.rol === "admin") && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
+  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
     $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
     return;
   }
-  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
+  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, ist: vIstoric, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
 }
 
 // o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
@@ -173,7 +173,14 @@ function aranjeaza() {
   });
 }
 mq.addEventListener("change", aranjeaza);
-new MutationObserver(() => aranjeaza()).observe(document.getElementById("app"), { childList: true, subtree: true });
+// pe telefon tabelele se afișează pe rânduri, cu numele coloanei în fața fiecărei valori
+function eticheteaza() {
+  document.querySelectorAll("table.stack").forEach((t) => {
+    const cap = [...t.querySelectorAll("th")].map((h) => h.textContent);
+    t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { td.dataset.l = cap[i] || ""; }));
+  });
+}
+new MutationObserver(() => { aranjeaza(); eticheteaza(); }).observe(document.getElementById("app"), { childList: true, subtree: true });
 
 // ------------------------------------------------------------------ admin: orar
 // Un filtru gol înseamnă „toate”.
@@ -184,7 +191,7 @@ const nrAct = (l) => (l.length === 1 ? "o activitate" : `${l.length} activităț
 const materii = (lista) => [...new Map(lista.map((r) => [r.disciplina_cod, `${r.disciplina} (${r.disciplina_cod})`]))].sort((a, b) => a[1].localeCompare(b[1], "ro"));
 
 function vAdminOrar() {
-  const f = filtru, O = ultim || ORAR, R = O.rezultat.filter((r) => r.zi), neplasate = O.rezultat.filter((r) => !r.zi);
+  const f = filtru, O = vazut?.orar || ultim || ORAR, R = O.rezultat.filter((r) => r.zi), neplasate = O.rezultat.filter((r) => !r.zi);
   let campuri, lista, ce;
   if (f.fel === "formatie") {
     const grupe = D.grupe.filter((g) => !f.serie || g.serie_id === +f.serie);
@@ -207,15 +214,15 @@ function vAdminOrar() {
     lista = f.sala ? R.filter((r) => r.sala === f.sala) : R;
     ce = { formatie: true, cadru: true };
   }
-  $("vz").innerHTML = `${seGenereaza ? `<div class="note">Se generează un orar nou. Mutările manuale sunt oprite până se termină.</div>` : ciornaHtml()}<div class="row filtre">
+  $("vz").innerHTML = `${seGenereaza ? `<div class="note">Se generează un orar nou. Mutările manuale sunt oprite până se termină.</div>` : vazut ? vazutHtml() : ciornaHtml()}<div class="row filtre">
       <label class="filtru"><span>Arată orarul pe</span><select id="f-fel">${[["formatie", "Serie / grupă / semigrupă"], ["cadru", "Cadru didactic / materie"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === f.fel ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       ${campuri}
     </div>
-    <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(O.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut. Apăsați pe o activitate ca s-o mutați.</p>
-    ${neplasate.length ? `<div class="note"><b>Neplasate:</b> ${neplasate.map((r) => `<button data-act="${r.activitate_id}">${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</button>`).join(" ")}</div>` : ""}
-    ${lista.length ? grila(lista, { ...ce, stare: true, muta: !seGenereaza }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
+    <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(O.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut. ${vazut ? "" : "Apăsați pe o activitate ca s-o mutați."}</p>
+    ${neplasate.length ? `<div class="note"><b>Neplasate:</b> ${neplasate.map((r) => `<button ${vazut ? "disabled" : `data-act="${r.activitate_id}"`}>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</button>`).join(" ")}</div>` : ""}
+    ${lista.length ? grila(lista, { ...ce, stare: true, muta: !seGenereaza && !vazut }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
   const la = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target.value); vAdminOrar(); $(id)?.focus(); }; };
-  legaCiorna(vAdminOrar);
+  if (vazut) legaVazut(); else legaCiorna(vAdminOrar);
   document.querySelectorAll("#vz [data-act]").forEach((el) => {
     el.onclick = () => fereastraMutare(+el.dataset.act);
     if (el.tagName !== "BUTTON") el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
@@ -355,7 +362,7 @@ function vGenerare() {
       D = r.date; PREF_LA = r.prefActualizate; indexeaza();
     } catch (err) { return gata(err.message); }
     const w = new Worker("worker.js", { type: "module" });
-    w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; if (tab === "gen") vGenerare(); else if (tab === "orar") vAdminOrar(); };
+    w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; if (tab === "gen") vGenerare(); else if (tab === "orar" && !vazut) vAdminOrar(); };
     w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
     w.postMessage(D);
   };
@@ -376,6 +383,81 @@ function vModificari() {
     <div class="scroll"><table class="stack"><thead><tr><th>Schimbare</th><th>Activitate</th><th>Cadru</th><th>Anul trecut</th><th>Acum</th><th>De ce</th></tr></thead><tbody>
     ${l.map((r) => `<tr><td>${esc(r.stare)}</td><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(f(r.anterior))}</td><td>${esc(f(r.zi ? r : null))}</td><td>${esc(r.motiv)}</td></tr>`).join("")}
     </tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ admin: istoricul versiunilor
+let vazut = null; // versiunea veche deschisă în fila Orar: { v, orar }
+const dataOra = (iso) => (iso ? new Date(iso).toLocaleString("ro-RO", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const vazutHtml = () => `<div class="note ciorna"><b>Vedeți o versiune arhivată</b>, publicată ultima dată ${esc(dataOra(vazut.v.publicat_la))}. Nu este orarul actual.
+  <div class="row"><button class="pri" id="v-pub">Revino la această versiune</button><button id="v-inchide">Înapoi la orarul actual</button><span id="v-st" class="muted" role="status"></span></div></div>`;
+function legaVazut() {
+  $("v-inchide").onclick = () => { vazut = null; vAdminOrar(); };
+  $("v-pub").onclick = async () => {
+    const eroare = await revino(vazut.v.id, $("v-st"));
+    if (!user || eroare === null || tab !== "orar") return;
+    if (eroare) { $("v-st").textContent = "Nu s-a publicat: " + eroare; return; }
+    vAdminOrar();
+    $("vz").insertAdjacentHTML("afterbegin", `<p class="ok" role="status">Publicat. Profesorii și studenții văd acum această versiune.</p>`);
+  };
+}
+// Publică din nou o versiune arhivată. Întoarce "" dacă a reușit, mesajul erorii sau null dacă se publică deja altceva.
+async function revino(id, st) {
+  if (sePublica) return null;
+  sePublica = true;
+  const butoane = [...document.querySelectorAll("#vz button")].filter((b) => !b.disabled);
+  butoane.forEach((b) => (b.disabled = true)); st.textContent = "Se publică…";
+  try {
+    await republica(id);
+    const orar = await versiune(id);
+    if (user) { ORAR = orar; vazut = null; }
+    return "";
+  } catch (err) { butoane.forEach((b) => (b.disabled = false)); return err.message; } finally { sePublica = false; }
+}
+
+async function vIstoric(mesaj = "") {
+  $("vz").innerHTML = `<h2>Istoricul versiunilor</h2><p class="muted">Se încarcă…</p>`;
+  const vz = $("vz");
+  let l;
+  try { l = await versiuni(); } catch (err) { if (vz.isConnected) vz.innerHTML = `<h2>Istoricul versiunilor</h2><div class="note">${esc(err.message)}</div>`; return; }
+  if (!vz.isConnected || tab !== "ist") return;
+  const st = (v, k) => v.statistici?.[k] ?? "—";
+  const schimbate = (v) => (v.statistici?.pe_stare ? v.statistici.activitati - (v.statistici.pe_stare["neschimbată"] || 0) : "—");
+  vz.innerHTML = `<h2>Istoricul versiunilor</h2>
+    <p class="muted">Fiecare publicare păstrează o versiune. Puteți deschide una veche, o puteți compara cu orarul actual sau puteți reveni la ea.</p>
+    <p id="i-st" class="${mesaj ? "ok" : "muted"}" role="status">${esc(mesaj)}</p>
+    ${l.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Publicată</th><th>Cum a fost făcută</th><th>Diferite de anul trecut</th><th>Ferestre</th><th>Schimbări de clădire</th><th></th></tr></thead><tbody>
+    ${l.map((v) => `<tr data-v="${v.id}"><td>${esc(dataOra(v.publicat_la))}${v.stare === "publicat" ? ` <span class="tag nou">actuală</span>` : ""}</td><td>generat ${esc(v.generat_la)}</td><td>${schimbate(v)}</td><td>${st(v, "ferestre_semigrupe")}</td><td>${st(v, "schimbari_cladire")}</td>
+      <td>${v.stare === "publicat" ? "" : `<div class="row"><button data-i="vezi">Deschide</button><button data-i="comp">Compară</button><button data-i="rev">Revino la ea</button></div>`}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="note">Încă nu există nicio versiune publicată.</div>`}<div id="i-comp"></div>`;
+  vz.querySelectorAll("[data-i]").forEach((b) => (b.onclick = async () => {
+    const v = l.find((q) => q.id === +b.closest("tr").dataset.v), s = $("i-st");
+    s.className = "muted";
+    if (b.dataset.i === "rev") {
+      const eroare = await revino(v.id, s);
+      if (eroare === null || !user || tab !== "ist") return;
+      if (eroare) s.textContent = "Nu s-a publicat: " + eroare;
+      else vIstoric("Publicat. Profesorii și studenții văd acum versiunea aleasă.");
+      return;
+    }
+    s.textContent = "Se încarcă versiunea…";
+    try {
+      const orar = await versiune(v.id);
+      if (!user || !vz.isConnected || tab !== "ist") return;
+      s.textContent = "";
+      if (b.dataset.i === "vezi") { vazut = { v, orar }; tab = "orar"; return deseneaza(); }
+      $("i-comp").innerHTML = comparatie(orar, v);
+      $("i-comp").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (err) { if (vz.isConnected) s.textContent = err.message; }
+  }));
+}
+function comparatie(vechi, v) {
+  const acum = new Map((ORAR?.rezultat || []).map((r) => [r.activitate_id, r]));
+  const loc = (r) => (r ? undeEste(r) : "nu există");
+  const dif = vechi.rezultat.filter((r) => loc(r) !== loc(acum.get(r.activitate_id)));
+  return `<h3>Versiunea din ${esc(dataOra(v.publicat_la))} față de orarul actual</h3>${dif.length ? `<p class="muted">${dif.length === 1 ? "O activitate diferă" : `${dif.length} activități diferă`}.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Activitate</th><th>Cadru</th><th>În versiunea veche</th><th>Acum</th></tr></thead><tbody>
+    ${dif.map((r) => `<tr><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(loc(r))}</td><td>${esc(loc(acum.get(r.activitate_id)))}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="muted">Sunt identice: aceleași ore și aceleași săli.</p>`}`;
 }
 
 // ------------------------------------------------------------------ admin: preferințe

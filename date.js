@@ -61,3 +61,21 @@ export async function publicaOrar(orar) {
     throw e;
   }
 }
+
+// ---------------------------------------------------------------- istoricul (doar administratorul are acces la aceste tabele)
+const verifica = ({ data, error }) => { if (error) throw new Error(mesaj(error)); return data; };
+
+export async function versiuni() {
+  return verifica(await sb.from("versiuni_orar").select("id,stare,generat_la,publicat_la,statistici")
+    .eq("an_universitar", AN_UNIVERSITAR).eq("semestru", SEMESTRU).in("stare", ["publicat", "arhivat"]).order("publicat_la", { ascending: false }));
+}
+// o versiune întreagă, în același format ca orarul publicat
+export async function versiune(id) {
+  const [v, rezultat] = await Promise.all([
+    sb.from("versiuni_orar").select("id,generat_la,statistici,statistici_anterior").eq("id", id).single().then(verifica),
+    sb.from("v_orar").select("*").eq("versiune_id", id).order("activitate_id").then(verifica),
+  ]);
+  return { versiune_id: v.id, generat_la: v.generat_la, statistici: v.statistici, statistici_anterior: v.statistici_anterior, rezultat };
+}
+// baza verifică din nou regulile obligatorii, cu datele și preferințele de acum
+export async function republica(id) { await apel("publica_versiune", { p_versiune: id }); }
