@@ -1,7 +1,9 @@
 // Rulează generatorul în fundal, ca pagina să nu se blocheze.
-import { genereaza, verifica } from "./generator.js";
+// aceeași versiune ca pagina (?v=…), ca browserul să nu folosească un generator vechi
+const generator = import("./generator.js" + self.location.search);
 
-self.onmessage = (e) => {
+self.onmessage = async (e) => {
+  const { genereaza, verifica } = await generator;
   const date = e.data;
   const anterior = verifica(genereaza(date, { doar_anterior: true }).rezultat, date);
   const r = genereaza(date);

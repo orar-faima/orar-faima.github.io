@@ -587,7 +587,7 @@ function vGenerare() {
       if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
       D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; SEM = r.semestru; indexeaza();
     } catch (err) { return gata(err.message); }
-    const w = new Worker("worker.js", { type: "module" });
+    const w = new Worker(`worker.js?v=${window.VERSIUNE}`, { type: "module" });
     w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; refa = []; if (tab === "gen") vGenerare(); else if (tab === "orar" && !vazut) vAdminOrar(); };
     w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
     w.postMessage(D);
@@ -943,6 +943,7 @@ function vOrarMeu() {
 }
 
 // ------------------------------------------------------------------ pornire
+window.PORNITA = true;
 try {
   const cod = new URLSearchParams(location.search).get("grupa");
   if (cod) await paginaPublica(cod); else if (await esteConectat()) await porneste(); else login();
