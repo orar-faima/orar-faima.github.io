@@ -44,7 +44,7 @@ button:disabled{opacity:.5;cursor:default}
 .act.S{background:var(--s)}.act.L{background:var(--l)}.act.P{background:var(--p)}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;margin-inline-start:4px;border:1px solid currentColor}
 .tag.nou{color:var(--nou)}.tag.mut{color:var(--mut)}.tag.sala{color:var(--sala)}.tag.par{color:var(--muted)}
-@media(max-width:760px){
+@media screen and (max-width:760px){
   .week{grid-template-columns:minmax(0,1fr)}
   .week .t,.week .h.blank{display:none}
   .week .h{text-align:start;border-top:2px solid var(--line)}
@@ -81,7 +81,7 @@ th{font-weight:600;background:var(--pale)}
 .spin{display:inline-block;width:16px;height:16px;border:3px solid #fff8;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px}
 @keyframes s{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.br{grid-template-columns:110px minmax(0,1fr) 40px}}
+@media screen and (max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.br{grid-template-columns:110px minmax(0,1fr) 40px}}
 
 /* pagina generală */
 body.acasa main{max-width:none;padding:0}
@@ -122,7 +122,7 @@ body.acasa main{max-width:none;padding:0}
 button.pri:hover{background:#5a1529}
 
 .filtre{align-items:end}.filtru{display:grid;gap:4px;min-width:0}.filtru span{font-size:13px;color:var(--muted)}.filtru select{max-width:100%}
-@media(max-width:760px){.filtru,.filtru select{width:100%}}
+@media screen and (max-width:760px){.filtru,.filtru select{width:100%}}
 
 .mutabil{cursor:pointer}.mutabil:hover,.mutabil:focus-visible{outline:2px solid var(--cob-ink);outline-offset:1px}
 .ciorna .row{margin-top:10px}
@@ -134,7 +134,25 @@ dialog.mutare::backdrop{background:#0008}
 .mt .ocupat{color:var(--muted);background:var(--pale)}.mt .ales{outline:3px solid #F2C811;outline-offset:-3px}
 .mt .sw{display:inline-block;width:10px;height:10px;vertical-align:-1px}
 .mt-jos{margin-top:14px}.efect{margin:10px 0 0;padding-left:20px;font-size:14px}.efect .rau{color:var(--mut)}.efect .bun{color:var(--nou)}
-@media(max-width:760px){dialog.mutare{padding:14px}}
+@media screen and (max-width:760px){dialog.mutare{padding:14px}}
 .mt-jos{position:sticky;bottom:-20px;background:var(--bg);padding-block:10px 20px;margin-bottom:-20px;border-top:1px solid var(--line)}.mt-jos .row{margin-top:0}
-@media(max-width:760px){.mt .slot{flex-wrap:nowrap;min-height:0}.mt-jos{bottom:-14px;margin-bottom:-14px;padding-block:8px 14px}}
+@media screen and (max-width:760px){.mt .slot{flex-wrap:nowrap;min-height:0}.mt-jos{bottom:-14px;margin-bottom:-14px;padding-block:8px 14px}}
 #i-comp h3{margin-top:28px}
+
+.unelte{margin-top:12px}.doar-print{display:none}
+/* pe hârtie: A4 culcat, doar orarul, mereu pe fond alb */
+@page{size:A4 landscape;margin:8mm}
+@media print{
+  :root,:root[data-theme]{color-scheme:light}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .bar,.demo,.tabs,.filtre,.ciorna,.unelte,.pal,#vz button,#vz>h2,#vz>p.muted,#vz>.note,#vz>p.ok{display:none!important}
+  .doar-print{display:block;font-size:14px;margin:0 0 6px}
+  main,.wrap{padding:0;max-width:none;margin:0}
+  .week{margin:0;border-radius:0;overflow:visible;grid-template-columns:44px repeat(5,minmax(0,1fr))}
+  .week .h{padding:3px;font-size:12px}.week .t{padding:4px 2px;font-size:10px}
+  .slot{min-height:50px;padding:2px;gap:2px;break-inside:avoid}
+  .act{padding:2px 4px;font-size:10px;line-height:1.2;border-radius:3px;break-inside:avoid}.act .m{font-size:9px}
+  .tag{font-size:8px;padding:0 3px;margin-inline-start:2px}.tag.nou,.tag.mut,.tag.sala{display:none}
+  .rar .slot{min-height:92px;padding:4px}.rar .act{font-size:14px;padding:6px 8px}.rar .act .m{font-size:12px}.rar .tag{font-size:10px}
+  .dens .slot{min-height:24px;padding:1px;gap:1px}.dens .act{padding:1px 3px;font-size:9.5px;line-height:1.12}.dens .act .m{font-size:8.5px}.dens .tag{font-size:7px}
+}

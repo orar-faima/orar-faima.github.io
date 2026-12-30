@@ -1,4 +1,5 @@
 import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica } from "./date.js";
+import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { locuri, muta, esteBisaptamanala } from "./mutare.js";
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
@@ -148,7 +149,10 @@ function actHtml(r, ce) {
 function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
   const pe = new Map();
   for (const r of lista) if (r.zi) (pe.get(r.interval_id) || pe.set(r.interval_id, []).get(r.interval_id)).push(r);
-  let h = `<div class="week"><div class="h blank"></div>`;
+  // doar pentru printare: câte rânduri de activități are pagina; mai aerisit sau mai strâns, ca să încapă pe o foaie
+  let n = 0;
+  for (let s = 0; s < 6; s++) n += Math.max(1, ...ZILE.map((_, z) => (pe.get(z * 6 + s + 1) || []).length));
+  let h = `<div class="week${n <= 7 ? " rar" : n > 18 ? " dens" : ""}"><div class="h blank"></div>`;
   // pe ecran lat: coloane = zile; pe telefon: CSS pune zilele una sub alta
   const cel = (z, s) => {
     const l = (pe.get(z * 6 + s + 1) || []).sort((a, b) => a.formatie.localeCompare(b.formatie));
@@ -161,11 +165,12 @@ function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
 }
 // pe telefon grid-ul are o singură coloană: așezăm zilele în ordine (antet zi, apoi cele 6 intervale)
 const mq = matchMedia("(max-width:760px)");
+let sePrinteaza = false; // pe hârtie orarul are mereu zilele pe coloane
 function aranjeaza() {
   document.querySelectorAll(".week").forEach((w) => {
     w.querySelectorAll(".h:not(.blank),.slot").forEach((el) => {
       if (!el.dataset.gc) { el.dataset.gc = el.style.gridColumn; el.dataset.gr = el.style.gridRow; }
-      if (mq.matches) {
+      if (mq.matches && !sePrinteaza) {
         const z = +el.dataset.gc - 2, r = +el.dataset.gr - 1;
         el.style.gridColumn = "1"; el.style.gridRow = String(z * 7 + r + 1);
       } else { el.style.gridColumn = el.dataset.gc; el.style.gridRow = el.dataset.gr; }
@@ -173,6 +178,8 @@ function aranjeaza() {
   });
 }
 mq.addEventListener("change", aranjeaza);
+addEventListener("beforeprint", () => { sePrinteaza = true; aranjeaza(); });
+addEventListener("afterprint", () => { sePrinteaza = false; aranjeaza(); });
 // pe telefon tabelele se afișează pe rânduri, cu numele coloanei în fața fiecărei valori
 function eticheteaza() {
   document.querySelectorAll("table.stack").forEach((t) => {
@@ -181,6 +188,24 @@ function eticheteaza() {
   });
 }
 new MutationObserver(() => { aranjeaza(); eticheteaza(); }).observe(document.getElementById("app"), { childList: true, subtree: true });
+
+// ------------------------------------------------------------------ Excel și printare
+// despre = ce conține orarul („seria IEI1”); complet = și butonul cu toate foile (administrator)
+const unelte = (complet = false) => `<div class="row unelte"><button id="u-print">Printează</button><button id="u-xls">Descarcă Excel</button>${complet ? `<button id="u-tot">Excel complet</button>` : ""}<span id="u-st" class="muted" role="status"></span></div>`;
+const titluPrint = (despre) => `<div class="doar-print"><b>${esc(titluOrar(despre))}</b></div>`;
+function leagaUnelte(lista, ce, despre, nume, complet = null) {
+  $("u-print").onclick = () => {
+    const t = document.title; document.title = `Orar ${nume}`; // numele propus la „Salvează ca PDF”
+    window.print(); document.title = t;
+  };
+  const descarca = (id, f) => { if ($(id)) $(id).onclick = async () => {
+    const b = $(id), st = $("u-st"); b.disabled = true; st.textContent = "Se pregătește fișierul…";
+    try { await f(); st.textContent = "Fișierul a fost descărcat."; } catch (err) { st.textContent = "Nu s-a putut face fișierul: " + err.message; }
+    b.disabled = false;
+  }; };
+  descarca("u-xls", () => excelVedere(lista, ce, despre, nume));
+  if (complet) descarca("u-tot", complet);
+}
 
 // ------------------------------------------------------------------ admin: orar
 // Un filtru gol înseamnă „toate”.
@@ -214,15 +239,24 @@ function vAdminOrar() {
     lista = f.sala ? R.filter((r) => r.sala === f.sala) : R;
     ce = { formatie: true, cadru: true };
   }
+  const cod = (l, id, k = "cod") => l.find((x) => String(x.id) === String(id))?.[k];
+  const cadruAles = f.cadru && ix.cadru.get(+f.cadru), materie = f.disciplina && R.find((r) => r.disciplina_cod === f.disciplina)?.disciplina;
+  const starea = vazut ? ", versiune arhivată" : ultim ? ", ciornă nepublicată" : "";
+  const [despre, nume] = f.fel === "formatie" ? (f.semigrupa ? ["semigrupa " + cod(D.semigrupe, f.semigrupa), cod(D.semigrupe, f.semigrupa)] : f.grupa ? ["grupa " + cod(D.grupe, f.grupa), cod(D.grupe, f.grupa)]
+      : f.serie ? ["seria " + cod(D.serii, f.serie), cod(D.serii, f.serie)] : ["toate seriile", "toate_seriile"])
+    : f.fel === "sala" ? (f.sala ? ["sala " + f.sala, "sala_" + f.sala] : ["toate sălile", "toate_salile"])
+    : cadruAles || materie ? [[cadruAles && numeCadru(cadruAles), materie].filter(Boolean).join(", "), [cadruAles && `${cadruAles.nume} ${cadruAles.prenume}`, f.disciplina].filter(Boolean).join(" ")] : ["toate cadrele didactice", "toate_cadrele"];
   $("vz").innerHTML = `${seGenereaza ? `<div class="note">Se generează un orar nou. Mutările manuale sunt oprite până se termină.</div>` : vazut ? vazutHtml() : ciornaHtml()}<div class="row filtre">
       <label class="filtru"><span>Arată orarul pe</span><select id="f-fel">${[["formatie", "Serie / grupă / semigrupă"], ["cadru", "Cadru didactic / materie"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === f.fel ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       ${campuri}
     </div>
+    ${lista.length ? unelte(true) + titluPrint(despre + starea) : ""}
     <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(O.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut. ${vazut ? "" : "Apăsați pe o activitate ca s-o mutați."}</p>
     ${neplasate.length ? `<div class="note"><b>Neplasate:</b> ${neplasate.map((r) => `<button ${vazut ? "disabled" : `data-act="${r.activitate_id}"`}>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</button>`).join(" ")}</div>` : ""}
     ${lista.length ? grila(lista, { ...ce, stare: true, muta: !seGenereaza && !vazut }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
   const la = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target.value); vAdminOrar(); $(id)?.focus(); }; };
   if (vazut) legaVazut(); else legaCiorna(vAdminOrar);
+  if (lista.length) leagaUnelte(lista, ce, despre + starea, nume, () => excelComplet(O, D, "orarul complet" + starea));
   document.querySelectorAll("#vz [data-act]").forEach((el) => {
     el.onclick = () => fereastraMutare(+el.dataset.act);
     if (el.tagName !== "BUTTON") el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
@@ -548,9 +582,11 @@ function vOrarMeu() {
     const ale = R.filter((r) => r.cadru_id === user.id), m = materii(ale);
     const arata = (cod) => {
       const l = cod ? ale.filter((r) => r.disciplina_cod === cod) : ale;
+      const c = ix.cadru.get(user.id), cel = [numeCadru(c), cod && l[0].disciplina].filter(Boolean).join(", ");
       const ore = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
       $("vz").innerHTML = `<h2>Orarul meu</h2>${m.length > 1 ? `<div class="row filtre">${select("m-disciplina", "Materie", "Toate materiile", m, cod)}</div>` : ""}
-        <p class="muted">${nrAct(l)} · ${ore} ore pe săptămână, în medie.</p>${grila(l, { formatie: true, cadru: false })}`;
+        <p class="muted">${nrAct(l)} · ${ore} ore pe săptămână, în medie.</p>${l.length ? unelte() + titluPrint(cel) : ""}${grila(l, { formatie: true, cadru: false })}`;
+      if (l.length) leagaUnelte(l, { formatie: true, cadru: false }, cel, ["", c.nume, c.prenume, cod].filter(Boolean).join(" "));
       if ($("m-disciplina")) $("m-disciplina").onchange = (e) => { arata(e.target.value); $("m-disciplina").focus(); };
     };
     arata("");
@@ -558,10 +594,11 @@ function vOrarMeu() {
   }
   const s = ix.stud.get(user.id), ins = ix.inscr.get(s.id) || new Set();
   const l = R.filter((r) => r.semigrupe.includes(s.semigrupa_id) && (r.formatie_tip !== "inscrisi" || ins.has(ix.disc.get(r.disciplina_cod).id)));
-  const extra = D.discipline.filter((d) => ins.has(d.id));
+  const extra = D.discipline.filter((d) => ins.has(d.id)), cine = `${s.prenume} ${s.nume}, semigrupa ${ix.sg.get(s.semigrupa_id).cod}`;
   $("vz").innerHTML = `<h2>Orarul meu</h2>
     <p class="muted">Semigrupa ${esc(ix.sg.get(s.semigrupa_id).cod)}${extra.length ? " · " + extra.map((d) => `${esc(d.nume)} (${d.tip === "optionala" ? "opțional" : "facultativ"})`).join(", ") : ""}</p>
-    ${grila(l, { formatie: false, cadru: true })}`;
+    ${l.length ? unelte() + titluPrint(cine) : ""}${grila(l, { formatie: false, cadru: true })}`;
+  if (l.length) leagaUnelte(l, { formatie: false, cadru: true }, cine, `${s.nume} ${s.prenume}`);
 }
 
 // ------------------------------------------------------------------ pornire

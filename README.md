@@ -9,6 +9,8 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `mutare.js` | mutarea manuală: locurile libere, regulile încălcate, orarul după mutare |
 | `app.js`, `index.html`, `style.css` | interfața pentru administrator, profesor și student |
 | `worker.js`, `generator.js` | generatorul, rulat în fundal în browser |
+| `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
+| `lib/exceljs.min.js` | biblioteca ExcelJS 4.4.0 (licență MIT), încărcată doar la prima descărcare |
 | `lib/supabase.js` | biblioteca oficială supabase-js 2.121.0 (licență MIT) |
 
 Nu puneți aici cheia secretă (`sb_secret_…` / `service_role`) sau parola bazei de date.
