@@ -1,0 +1,7 @@
+// Datele de conectare la Supabase. Ambele valori sunt publice: accesul la date îl decid regulile din bază.
+// NU puneți aici cheia secretă (sb_secret_… sau service_role) și nici parola bazei de date.
+export const SUPABASE_URL = "https://bsdmtvhmmihdiuweufjn.supabase.co";
+export const SUPABASE_CHEIE_PUBLICA = "sb_publishable_vpOGJG7iz6QTjJexQPkhIQ_nH5ijKJF";
+// semestrul pentru care se publică orarul
+export const AN_UNIVERSITAR = "2026-2027";
+export const SEMESTRU = 2;

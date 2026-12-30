@@ -1,0 +1,368 @@
+import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar } from "./date.js";
+
+const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
+const ORE = ["08–10", "10–12", "12–14", "14–16", "16–18", "18–20"];
+const TIP = { C: "Curs", S: "Seminar", L: "Laborator", P: "Proiect" };
+const CUL = { verde: "Prefer", portocaliu: "Mai degrabă nu", rosu: "Indisponibil", "": "Neutru" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (id) => document.getElementById(id);
+
+let D, ORAR, PREF_LA, user = null, tab = null;
+const ix = {};
+
+// Datele se citesc abia după autentificare: baza trimite fiecăruia doar ce are voie să vadă.
+async function porneste() {
+  $("app").innerHTML = `<p class="muted">Se încarcă datele…</p>`;
+  const r = await incarca();
+  if (!r.cont) {
+    await iesire();
+    return login("Contul nu este înregistrat în aplicația de orar. Scrieți administratorului.");
+  }
+  D = r.date; PREF_LA = r.prefActualizate;
+  ORAR = r.orar;
+  const c = r.cont;
+  indexeaza();
+  user = c.rol === "admin" ? { rol: "admin" } : c.rol === "profesor" ? { rol: "profesor", id: c.cadru_id }
+    : { rol: "student", id: D.studenti[0].nr_matricol };
+  ultim = null; ciorna = null; tab = null;
+  document.body.classList.remove("acasa");
+  deseneaza();
+}
+async function iesi() {
+  await iesire();
+  D = ORAR = user = tab = ultim = ciorna = null;
+  login();
+}
+
+function indexeaza() {
+  ix.cadru = new Map(D.cadre_didactice.map((c) => [c.id, c]));
+  ix.sg = new Map(D.semigrupe.map((s) => [s.id, s]));
+  ix.grupa = new Map(D.grupe.map((g) => [g.id, g]));
+  ix.serie = new Map(D.serii.map((s) => [s.id, s]));
+  ix.disc = new Map(D.discipline.map((d) => [d.cod, d]));
+  ix.stud = new Map(D.studenti.map((s) => [s.nr_matricol, s]));
+  ix.inscr = new Map();
+  for (const r of D.inscrieri_optionale) (ix.inscr.get(r.student_id) || ix.inscr.set(r.student_id, new Set()).get(r.student_id)).add(r.disciplina_id);
+}
+const numeCadru = (c) => `${c.grad} ${c.prenume} ${c.nume}`;
+const serieDeSg = (sgId) => ix.grupa.get(ix.sg.get(sgId).grupa_id).serie_id;
+
+// ------------------------------------------------------------------ cadru general
+function deseneaza() {
+  const who = $("who");
+  const nume = user.rol === "admin" ? "Administrator orar" : user.rol === "profesor" ? numeCadru(ix.cadru.get(user.id))
+    : (() => { const s = ix.stud.get(user.id); return `${s.prenume} ${s.nume} · ${ix.sg.get(s.semigrupa_id).cod}`; })();
+  who.innerHTML = `<span>${esc(nume)}</span><button id="iesire">Ieșire</button>`;
+  $("iesire").onclick = iesi;
+  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"]]
+    : user.rol === "profesor" ? [["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"]] : [["orarmeu", "Orarul meu"]];
+  if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
+  $("app").innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}</div><section id="vz"></section>`;
+  document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; deseneaza(); }));
+  if (!ORAR && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
+    $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
+    return;
+  }
+  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
+}
+
+// o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
+const EXEMPLU = ["CSL..", "SC.LC", "L.CSS", "PL.C.", "..L..", "....."];
+function miniGrila() {
+  return ZILE.map((z) => `<em>${z.slice(0, 2)}</em>`).join("") + EXEMPLU.flatMap((rand) => [...rand]).map((t) => `<i class="${t === "." ? "" : t}"></i>`).join("");
+}
+
+function login(eroare = "") {
+  $("who").innerHTML = "";
+  document.body.classList.add("acasa");
+  const exemple = [
+    ["Administrator", "admin.orar@example.com"],
+    ["Profesor", "sorin.oprea@prof.example.com"],
+    ["Student", "miruna.vlad1001@stud.example.com"],
+  ];
+  $("app").innerHTML = `
+  <section class="hero"><div class="wrap hero-in">
+    <div class="hero-txt">
+      <h1>Orarul facultății, <span>într-un singur loc</span></h1>
+      <p>Intrați cu emailul instituțional. Aplicația vă recunoaște și vă deschide pagina potrivită.</p>
+      <ul class="roluri">
+        <li><b>Studenți</b> își văd orarul grupei, cu opționalele alese.</li>
+        <li><b>Cadre didactice</b> își marchează intervalele în calendar și își văd orele.</li>
+        <li><b>Administratorul</b> generează, verifică și publică orarul.</li>
+      </ul>
+      <div class="mini" aria-hidden="true">${miniGrila()}</div>
+    </div>
+    <form class="card" id="f-login" novalidate>
+      <h2>Intrare în cont</h2>
+      <label for="l-email">Email</label>
+      <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
+      <label for="l-parola">Parolă</label>
+      <input id="l-parola" type="password" autocomplete="current-password" required>
+      <button class="pri" type="submit">Intră</button>
+      <p class="err" id="l-err" role="alert">${esc(eroare)}</p>
+      <a href="#" id="l-uitat" class="mic">Am uitat parola</a>
+    </form>
+  </div></section>
+  <section class="wrap pasi">
+    <h2>Cum se face orarul</h2>
+    <ol>
+      <li><b>Cadrele didactice își colorează disponibilitatea</b><span>verde = prefer, portocaliu = mai degrabă nu, roșu = indisponibil</span></li>
+      <li><b>Generatorul pornește de la orarul de anul trecut</b><span>păstrează ce merge și mută doar ce trebuie, cu cât mai puține ferestre</span></li>
+      <li><b>Administratorul verifică și publică</b><span>fiecare își vede imediat orarul, de pe calculator sau telefon</span></li>
+    </ol>
+  </section>
+  <section class="wrap test">
+    <h3>Conturi de test</h3>
+    <p class="muted">Apăsați pe un cont ca să-i completați emailul. Parola este cea aleasă la crearea contului.</p>
+    <div class="row">${exemple.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}"><b>${r}</b> ${esc(e)}</button>`).join("")}</div>
+  </section>`;
+  document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => { $("l-email").value = b.dataset.e; $("l-parola").focus(); }));
+  $("l-uitat").onclick = (e) => { e.preventDefault(); $("l-err").textContent = "Scrieți administratorului orarului, care vă poate da o parolă nouă."; };
+  $("f-login").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.submitter || document.querySelector("#f-login button[type=submit]");
+    b.disabled = true; $("l-err").textContent = "";
+    try {
+      const r = await autentifica($("l-email").value, $("l-parola").value);
+      if (r.eroare) { $("l-err").textContent = r.eroare; b.disabled = false; return; }
+      await porneste();
+    } catch (err) { login(err.message); }
+  };
+}
+
+// ------------------------------------------------------------------ grila săptămânii
+function actHtml(r, ce) {
+  const tags = [];
+  if (r.saptamani !== "toate") tags.push(`<span class="tag par">săpt. ${r.saptamani === "impare" ? "impare" : "pare"}</span>`);
+  if (ce.stare) {
+    if (r.stare === "nouă") tags.push(`<span class="tag nou">nou</span>`);
+    else if (r.stare.startsWith("mutată")) tags.push(`<span class="tag mut" title="era ${esc(ZILE[r.anterior.zi - 1] + " " + ORE[r.anterior.slot - 1])}">mutat</span>`);
+    else if (r.stare === "altă sală") tags.push(`<span class="tag sala" title="era ${esc(r.anterior.sala)}">altă sală</span>`);
+  }
+  const linii = [];
+  if (ce.formatie) linii.push(esc(r.formatie));
+  if (ce.cadru) linii.push(esc(r.cadru));
+  linii.push(`sala ${esc(r.sala)}`);
+  return `<div class="act ${esc(r.tip)}" title="${esc(TIP[r.tip])}"><b>${esc(r.disciplina)}</b> (${esc(r.tip)})${tags.join("")}<div class="m">${linii.join(" · ")}</div></div>`;
+}
+function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
+  const pe = new Map();
+  for (const r of lista) if (r.zi) (pe.get(r.interval_id) || pe.set(r.interval_id, []).get(r.interval_id)).push(r);
+  let h = `<div class="week"><div class="h blank"></div>`;
+  // pe ecran lat: coloane = zile; pe telefon: CSS pune zilele una sub alta
+  const cel = (z, s) => {
+    const l = (pe.get(z * 6 + s + 1) || []).sort((a, b) => a.formatie.localeCompare(b.formatie));
+    return `<div class="slot${l.length ? "" : " gol"}" style="grid-column:${z + 2};grid-row:${s + 2}"><span class="tm">${ORE[s]}</span>${l.map((r) => actHtml(r, ce)).join("")}</div>`;
+  };
+  for (let z = 0; z < 5; z++) h += `<div class="h" style="grid-column:${z + 2};grid-row:1">${ZILE[z]}</div>`;
+  for (let s = 0; s < 6; s++) h += `<div class="t" style="grid-column:1;grid-row:${s + 2}">${ORE[s]}</div>`;
+  for (let z = 0; z < 5; z++) for (let s = 0; s < 6; s++) h += cel(z, s);
+  return h + "</div>";
+}
+// pe telefon grid-ul are o singură coloană: așezăm zilele în ordine (antet zi, apoi cele 6 intervale)
+const mq = matchMedia("(max-width:760px)");
+function aranjeaza() {
+  document.querySelectorAll(".week").forEach((w) => {
+    w.querySelectorAll(".h:not(.blank),.slot").forEach((el) => {
+      if (!el.dataset.gc) { el.dataset.gc = el.style.gridColumn; el.dataset.gr = el.style.gridRow; }
+      if (mq.matches) {
+        const z = +el.dataset.gc - 2, r = +el.dataset.gr - 1;
+        el.style.gridColumn = "1"; el.style.gridRow = String(z * 7 + r + 1);
+      } else { el.style.gridColumn = el.dataset.gc; el.style.gridRow = el.dataset.gr; }
+    });
+  });
+}
+mq.addEventListener("change", aranjeaza);
+new MutationObserver(() => aranjeaza()).observe(document.getElementById("app"), { childList: true, subtree: true });
+
+// ------------------------------------------------------------------ admin: orar
+let filtru = { fel: "serie", id: 1 };
+function vAdminOrar() {
+  const opt = {
+    serie: D.serii.map((s) => [s.id, s.cod]),
+    semigrupa: D.semigrupe.map((s) => [s.id, s.cod]),
+    profesor: [...D.cadre_didactice].sort((a, b) => a.nume.localeCompare(b.nume, "ro")).map((c) => [c.id, `${c.nume} ${c.prenume}`]),
+    sala: D.sali.map((s) => [s.cod, `${s.cod} (${s.tip}, ${s.capacitate} loc.)${s.activa ? "" : " – inactivă"}`]),
+  };
+  if (!opt[filtru.fel].some(([k]) => String(k) === String(filtru.id))) filtru.id = opt[filtru.fel][0][0];
+  const R = ORAR.rezultat.filter((r) => r.zi);
+  const lista = filtru.fel === "serie" ? R.filter((r) => r.semigrupe.some((u) => serieDeSg(u) === +filtru.id) && !r.facultativ)
+    : filtru.fel === "semigrupa" ? R.filter((r) => r.semigrupe.includes(+filtru.id))
+    : filtru.fel === "profesor" ? R.filter((r) => r.cadru_id === +filtru.id) : R.filter((r) => r.sala === filtru.id);
+  $("vz").innerHTML = `<div class="row">
+      <label class="muted" for="f-fel">Arată orarul pe</label>
+      <select id="f-fel">${[["serie", "Serie"], ["semigrupa", "Semigrupă"], ["profesor", "Cadru didactic"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === filtru.fel ? " selected" : ""}>${v}</option>`).join("")}</select>
+      <select id="f-id" aria-label="Alege">${opt[filtru.fel].map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(filtru.id) ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
+    </div>
+    <p class="muted">${lista.length} activități · generat ${esc(ORAR.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut.</p>
+    ${grila(lista, { formatie: filtru.fel !== "semigrupa", cadru: filtru.fel !== "profesor", stare: true })}`;
+  $("f-fel").onchange = (e) => { filtru = { fel: e.target.value, id: null }; vAdminOrar(); };
+  $("f-id").onchange = (e) => { filtru.id = e.target.value; vAdminOrar(); };
+}
+
+// ------------------------------------------------------------------ admin: generare
+let ultim = null;
+function statsHtml(s, a) {
+  const rand = (k, v, ant, bun) => `<div class="stat ${bun === undefined ? "" : bun ? "bun" : "rau"}"><div class="v">${v}</div><div class="k">${k}</div>${ant !== undefined ? `<div class="d muted">an trecut: ${ant}</div>` : ""}</div>`;
+  const pr = s.probleme_obligatorii.length;
+  return `<div class="stats">
+    ${rand("activități plasate", `${s.plasate}/${s.activitati}`, `${a.plasate}/${a.activitati}`, s.plasate === s.activitati)}
+    ${rand("reguli obligatorii încălcate", pr, a.probleme_obligatorii.length, pr === 0)}
+    ${rand("ferestre la studenți", s.ferestre_semigrupe, a.ferestre_semigrupe, s.ferestre_semigrupe <= a.ferestre_semigrupe)}
+    ${rand("schimbări de clădire într-o zi", s.schimbari_cladire, a.schimbari_cladire, s.schimbari_cladire <= a.schimbari_cladire)}
+    ${rand("ore în intervale portocalii", s.portocalii, a.portocalii, s.portocalii <= a.portocalii)}
+    ${rand("ore în intervale verzi", s.verzi, a.verzi)}
+  </div>
+  <h3>Față de orarul de anul trecut</h3>
+  <div class="bars">${Object.entries(s.pe_stare).sort((x, y) => y[1] - x[1]).map(([k, v]) =>
+    `<div class="br"><span>${esc(k)}</span><span class="f" style="width:${(100 * v) / s.activitati}%"></span><span>${v}</span></div>`).join("")}</div>`;
+}
+function vGenerare() {
+  const cur = ultim || ORAR;
+  const curHtml = !cur ? `<p class="muted">Încă nu există un orar publicat. Apăsați „Generează”.</p>` : statsHtml(cur.statistici, cur.statistici_anterior) +
+    (cur.statistici.probleme_obligatorii.length ? `<div class="note"><b>De rezolvat:</b><br>${cur.statistici.probleme_obligatorii.map(esc).join("<br>")}</div>` : `<p class="ok">Toate regulile obligatorii sunt respectate.</p>`);
+  $("vz").innerHTML = `<h2>Generează orarul</h2>
+    <p class="muted">Generatorul pornește de la orarul de anul trecut, păstrează tot ce se poate și mută doar ce nu mai merge. Folosește preferințele salvate acum de cadre.</p>
+    <div class="row"><button class="pri" id="g-run">Generează din nou</button>
+      <button id="g-pub" ${ultim ? "" : "disabled"}>Publică acest orar</button>
+      <span id="g-st" class="muted" role="status">${ultim ? "Orar nou generat, încă nepublicat." : ORAR ? `Orarul publicat: generat ${esc(ORAR.generat_la)}.` : ""}</span></div>
+    ${curHtml}`;
+  $("g-run").onclick = async () => {
+    const b = $("g-run"), st = $("g-st"); b.disabled = $("g-pub").disabled = true; b.innerHTML = `<span class="spin"></span> Se generează…`;
+    const gata = (text) => { st.textContent = text; b.disabled = false; b.textContent = "Generează din nou"; $("g-pub") && ($("g-pub").disabled = !ultim); };
+    try {
+      const r = await incarca(); // preferințele pot fi salvate între timp de pe alte calculatoare
+      if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
+      D = r.date; PREF_LA = r.prefActualizate; indexeaza();
+    } catch (err) { return gata(err.message); }
+    const w = new Worker("worker.js", { type: "module" });
+    w.onmessage = (e) => { w.terminate(); if (!user) return; ultim = e.data; if (tab === "gen") vGenerare(); };
+    w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
+    w.postMessage(D);
+  };
+  $("g-pub").onclick = async () => {
+    const st = $("g-st"), nou = ultim;
+    $("g-pub").disabled = $("g-run").disabled = true; st.textContent = "Se publică…";
+    try {
+      await publicaOrar(nou);
+      ORAR = nou; ultim = null;
+      if (tab === "gen") { vGenerare(); $("g-st").textContent = "Publicat. Profesorii și studenții văd acum acest orar."; }
+    } catch (err) {
+      st.textContent = "Nu s-a publicat: " + err.message;
+      if ($("g-pub")) $("g-pub").disabled = $("g-run").disabled = false;
+    }
+  };
+}
+
+// ------------------------------------------------------------------ admin: modificări
+function vModificari() {
+  const l = ORAR.rezultat.filter((r) => r.stare !== "neschimbată");
+  const f = (a) => (a ? `${ZILE[a.zi - 1]} ${ORE[a.slot - 1]}, ${a.sala}${a.saptamani !== "toate" ? ", săpt. " + a.saptamani : ""}` : "—");
+  $("vz").innerHTML = `<h2>Ce s-a schimbat față de anul trecut</h2><p class="muted">${l.length} din ${ORAR.rezultat.length} activități.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Schimbare</th><th>Activitate</th><th>Cadru</th><th>Anul trecut</th><th>Acum</th><th>De ce</th></tr></thead><tbody>
+    ${l.map((r) => `<tr><td>${esc(r.stare)}</td><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(f(r.anterior))}</td><td>${esc(f(r))}</td><td>${esc(r.motiv)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ admin: preferințe
+function vPrefAdmin() {
+  const cnt = (id, c) => D.preferinte_cadre.filter((p) => p.cadru_id === id && p.culoare === c).length;
+  const cadre = [...D.cadre_didactice].sort((a, b) => a.nume.localeCompare(b.nume, "ro"));
+  $("vz").innerHTML = `<h2>Preferințele cadrelor didactice</h2>
+    <p class="muted">Câte intervale a colorat fiecare. Roșu = indisponibil (generatorul nu pune ore acolo).</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Cadru didactic</th><th>Verde</th><th>Portocaliu</th><th>Roșu</th><th>Actualizat</th><th></th></tr></thead><tbody>
+    ${cadre.map((c) => `<tr><td>${esc(numeCadru(c))}</td><td>${cnt(c.id, "verde")}</td><td>${cnt(c.id, "portocaliu")}</td><td>${cnt(c.id, "rosu")}</td><td>${esc(PREF_LA[c.id]?.la || "date inițiale")}</td>
+      <td><button data-vezi="${c.id}">Vezi calendarul</button></td></tr>`).join("")}</tbody></table></div><div id="p-cal"></div>`;
+  document.querySelectorAll("[data-vezi]").forEach((b) => (b.onclick = () => {
+    const c = ix.cadru.get(+b.dataset.vezi);
+    $("p-cal").innerHTML = `<h3 style="margin-top:24px">${esc(numeCadru(c))}</h3>${calendarPref(c.id, false)}`;
+    $("p-cal").scrollIntoView({ behavior: "smooth" });
+  }));
+}
+
+// ------------------------------------------------------------------ profesor: preferințe
+function calendarPref(cadruId, editabil, stare) {
+  const m = stare || prefDe(cadruId);
+  let h = `<div class="week${editabil ? " edit" : ""}"><div class="h blank"></div>`;
+  for (let z = 0; z < 5; z++) h += `<div class="h" style="grid-column:${z + 2};grid-row:1">${ZILE[z]}</div>`;
+  for (let s = 0; s < 6; s++) h += `<div class="t" style="grid-column:1;grid-row:${s + 2}">${ORE[s]}</div>`;
+  for (let z = 0; z < 5; z++) for (let s = 0; s < 6; s++) {
+    const t = z * 6 + s + 1, c = m[t] || "";
+    h += `<div class="slot ${c}" data-i="${t}" style="grid-column:${z + 2};grid-row:${s + 2}" ${editabil ? `tabindex="0" role="button" aria-label="${ZILE[z]} ${ORE[s]}: ${CUL[c]}"` : ""}><span class="tm">${ORE[s]}</span>${CUL[c]}</div>`;
+  }
+  return h + "</div>";
+}
+const prefDe = (id) => Object.fromEntries(D.preferinte_cadre.filter((p) => p.cadru_id === id).map((p) => [p.interval_id, p.culoare]));
+let pensula = "verde", ciorna = null;
+function vPrefProf() {
+  if (!ciorna || ciorna.id !== user.id) ciorna = { id: user.id, m: prefDe(user.id), mod: false,
+    obs: Object.fromEntries(D.preferinte_cadre.filter((p) => p.cadru_id === user.id).map((p) => [p.interval_id, p])) };
+  const n = (c) => Object.values(ciorna.m).filter((x) => x === c).length;
+  $("vz").innerHTML = `<h2>Când vă convine să predați?</h2>
+    <p class="muted">Alegeți o culoare, apoi apăsați pe intervale (sau trageți peste ele). Intervalele necolorate sunt neutre.</p>
+    <div class="pal" role="group" aria-label="Culoare">${[["verde", "Prefer"], ["portocaliu", "Mai degrabă nu"], ["rosu", "Indisponibil"], ["", "Neutru (șterge)"]].map(([k, v]) =>
+      `<button data-p="${k}" aria-pressed="${pensula === k}"><span class="sw ${k}"></span>${v}</button>`).join("")}</div>
+    ${calendarPref(user.id, true, ciorna.m)}
+    <div class="note">${n("verde")} verzi · ${n("portocaliu")} portocalii · ${n("rosu")} roșii.
+      Roșu înseamnă că nu puteți deloc (de exemplu, predați la altă instituție); folosiți-l doar unde chiar e nevoie, ca orarul să poată fi construit.</div>
+    <div class="row"><button class="pri" id="p-save" ${ciorna.mod ? "" : "disabled"}>Salvează preferințele</button>
+      <button id="p-undo" ${ciorna.mod ? "" : "disabled"}>Renunță la modificări</button><span id="p-st" class="muted" role="status">${PREF_LA[user.id] ? "Ultima salvare: " + esc(PREF_LA[user.id].la) : ""}</span></div>`;
+  document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { pensula = b.dataset.p; vPrefProf(); }));
+  let jos = false;
+  const aplica = (el) => {
+    const i = +el.dataset.i;
+    if ((ciorna.m[i] || "") === pensula) return;
+    if (pensula) ciorna.m[i] = pensula; else delete ciorna.m[i];
+    ciorna.mod = true;
+    el.className = `slot ${pensula}`; el.lastChild.textContent = CUL[pensula];
+    $("p-save").disabled = $("p-undo").disabled = false;
+  };
+  document.querySelectorAll(".edit .slot").forEach((el) => {
+    el.onpointerdown = (e) => { jos = true; el.releasePointerCapture?.(e.pointerId); aplica(el); };
+    el.onpointerenter = () => jos && aplica(el);
+    el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aplica(el); } };
+  });
+  addEventListener("pointerup", () => { if (jos) { jos = false; vPrefProf(); } }, { once: true });
+  $("p-save").onclick = async () => {
+    const lista = Object.entries(ciorna.m).map(([i, c]) => ({ cadru_id: user.id, interval_id: +i, culoare: c, observatie: ciorna.obs[i]?.culoare === c ? ciorna.obs[i].observatie : null }));
+    $("p-save").disabled = $("p-undo").disabled = true; $("p-st").textContent = "Se salvează…";
+    const trimisa = ciorna, inainte = JSON.stringify(ciorna.m);
+    try {
+      const la = await salveazaPreferinte(lista);
+      if (!user || ciorna !== trimisa) return;
+      D.preferinte_cadre = lista;
+      PREF_LA[user.id] = { la };
+      ciorna.mod = JSON.stringify(ciorna.m) !== inainte; // a mai colorat ceva cât timp se salva
+      if (tab !== "mypref") return;
+      vPrefProf();
+      $("p-st").textContent = "Salvat. Administratorul le va folosi la următoarea generare.";
+    } catch (err) {
+      if (!$("p-save")) return;
+      $("p-save").disabled = $("p-undo").disabled = false;
+      $("p-st").textContent = "Nu s-a salvat: " + err.message;
+    }
+  };
+  $("p-undo").onclick = () => { ciorna = null; vPrefProf(); };
+}
+
+// ------------------------------------------------------------------ profesor / student: orarul meu
+function vOrarMeu() {
+  const R = ORAR.rezultat.filter((r) => r.zi);
+  if (user.rol === "profesor") {
+    const l = R.filter((r) => r.cadru_id === user.id);
+    const ore = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
+    $("vz").innerHTML = `<h2>Orarul meu</h2><p class="muted">${l.length} activități · ${ore} ore pe săptămână, în medie.</p>${grila(l, { formatie: true, cadru: false })}`;
+    return;
+  }
+  const s = ix.stud.get(user.id), ins = ix.inscr.get(s.id) || new Set();
+  const l = R.filter((r) => r.semigrupe.includes(s.semigrupa_id) && (r.formatie_tip !== "inscrisi" || ins.has(ix.disc.get(r.disciplina_cod).id)));
+  const extra = D.discipline.filter((d) => ins.has(d.id));
+  $("vz").innerHTML = `<h2>Orarul meu</h2>
+    <p class="muted">Semigrupa ${esc(ix.sg.get(s.semigrupa_id).cod)}${extra.length ? " · " + extra.map((d) => `${esc(d.nume)} (${d.tip === "optionala" ? "opțional" : "facultativ"})`).join(", ") : ""}</p>
+    ${grila(l, { formatie: false, cadru: true })}`;
+}
+
+// ------------------------------------------------------------------ pornire
+try {
+  if (await esteConectat()) await porneste(); else login();
+} catch (e) { login(e.message); }

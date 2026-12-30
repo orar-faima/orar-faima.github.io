@@ -1,0 +1,59 @@
+// Stratul de date: singurul fișier care vorbește cu Supabase (conturi, citiri, salvări).
+import { SUPABASE_URL, SUPABASE_CHEIE_PUBLICA, AN_UNIVERSITAR, SEMESTRU } from "./config.js";
+
+const sb = SUPABASE_CHEIE_PUBLICA ? window.supabase.createClient(SUPABASE_URL, SUPABASE_CHEIE_PUBLICA) : null;
+
+// mesaje pe înțelesul utilizatorului; cele scrise de noi în bază (în română) trec neschimbate
+function mesaj(e) {
+  const m = e?.message || String(e);
+  if (/invalid login credentials/i.test(m)) return "Emailul sau parola nu sunt corecte.";
+  if (/email not confirmed/i.test(m)) return "Contul nu este încă confirmat. Scrieți administratorului.";
+  if (/rate limit|too many/i.test(m)) return "Prea multe încercări. Așteptați câteva minute.";
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return "Nu se poate ajunge la baza de date. Verificați conexiunea la internet.";
+  if (/jwt|refresh token/i.test(m)) return "Sesiunea a expirat. Ieșiți și intrați din nou în cont.";
+  return m;
+}
+async function apel(functie, argumente) {
+  const { data, error } = await sb.rpc(functie, argumente);
+  if (error) throw new Error(mesaj(error));
+  return data;
+}
+
+export async function esteConectat() {
+  if (!sb) return false;
+  const { data } = await sb.auth.getSession();
+  return !!data.session;
+}
+
+export async function autentifica(email, parola) {
+  if (!sb) return { eroare: "Aplicația nu este încă legată la baza de date (lipsește cheia publică din config.js)." };
+  if (!email.trim() || !parola) return { eroare: "Scrieți emailul și parola." };
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: parola });
+  return error ? { eroare: mesaj(error) } : {};
+}
+
+// scope local: ieșirea de aici nu închide sesiunile de pe alte dispozitive
+export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
+
+// Tot ce are voie să vadă utilizatorul curent. Întoarce { cont, date, orar, prefActualizate }.
+export async function incarca() {
+  const r = await apel("incarca_date");
+  const prefActualizate = {};
+  for (const p of r.date.preferinte_cadre) {
+    if (p.actualizat_la && !(prefActualizate[p.cadru_id]?.iso >= p.actualizat_la))
+      prefActualizate[p.cadru_id] = { iso: p.actualizat_la, la: new Date(p.actualizat_la).toLocaleString("ro-RO") };
+  }
+  return { ...r, prefActualizate };
+}
+
+// înlocuiește tot calendarul profesorului conectat; întoarce data salvării
+export async function salveazaPreferinte(lista) {
+  const la = await apel("salveaza_preferinte", { p_lista: lista.map(({ interval_id, culoare, observatie }) => ({ interval_id, culoare, observatie })) });
+  return new Date(la).toLocaleString("ro-RO");
+}
+
+// salvează orarul ca versiune nouă, apoi îl publică (baza reverifică regulile obligatorii)
+export async function publicaOrar(orar) {
+  const id = await apel("salveaza_versiune", { p_orar: orar, p_an_universitar: AN_UNIVERSITAR, p_semestru: SEMESTRU });
+  await apel("publica_versiune", { p_versiune: id });
+}

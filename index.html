@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orar FAIMA</title>
+<meta name="claude:search" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
+<link rel="icon" href="img/faima.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-in">
+    <div class="brand"><span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span><span class="logo">Orar FAIMA</span><span class="sub">sem. 2 · 2026–2027</span></div>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<div class="demo">Versiune de test pe <b>date simulate</b>: nume, săli și orare sunt fictive.</div>
+<main class="wrap" id="app"><p class="muted" id="incarc">Se încarcă datele…</p></main>
+<script src="lib/supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
