@@ -7,7 +7,7 @@ export const PONDERI_IMPLICITE = {
   mutare: 100,          // activitate mutată în altă zi/oră față de anul trecut
   schimbare_saptamani: 20, // pare <-> impare
   schimbare_sala: 10,   // aceeași oră, altă sală
-  portocaliu: 30,       // cadrul preferă să evite intervalul
+  portocaliu: 120,      // cadrul preferă să evite intervalul; peste „mutare”, ca ora să se mute dacă există un loc mai bun
   verde: -5,            // cadrul preferă intervalul (bonus)
   fereastra: 15,        // un interval gol între ore, pentru o semigrupă
   schimbare_cladire: 40,// mutare între clădiri în aceeași zi
@@ -327,7 +327,9 @@ export function genereaza(date, optiuni = {}) {
     const deltaScoatere = costFara - costCu;
     if (b && deltaScoatere + b.cost < -1e-3) {
       pune(x, b); mutariOpt++;
-      if (!motiv.has(x.id) && x.prev && b.t !== x.prev.t) motiv.set(x.id, "mutat ca să scadă ferestrele / drumurile între clădiri");
+      if (!motiv.has(x.id) && x.prev && b.t !== x.prev.t) motiv.set(x.id, culoare(x.cadru, x.prev.t) === "portocaliu" && culoare(x.cadru, b.t) !== "portocaliu"
+        ? `${cadre.get(x.cadru).nume} preferă să evite ${ZILE[Math.floor(x.prev.t / NS)]} ${ORE[x.prev.t % NS]} (portocaliu)`
+        : "mutat ca să scadă ferestrele / drumurile între clădiri");
     } else pune(x, vechi);
   }
   for (const x of acts) { // dacă o activitate a ajuns înapoi la ora și sala veche, nu mai are motiv de schimbare
