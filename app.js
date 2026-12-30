@@ -1,3 +1,4 @@
+import { casete, detalii, triunghiuri } from "./diagonala.js";
 import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica } from "./date.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { locuri, muta, esteBisaptamanala } from "./mutare.js";
@@ -134,34 +135,51 @@ function login(eroare = "") {
 // ------------------------------------------------------------------ grila săptămânii
 function actHtml(r, ce) {
   const tags = [];
-  if (r.saptamani !== "toate") tags.push(`<span class="tag par">săpt. ${r.saptamani === "impare" ? "impare" : "pare"}</span>`);
+  if (r.saptamani !== "toate") tags.push(`<span class="tag par">${r.saptamani === "impare" ? "impar" : "par"}</span>`);
   if (ce.stare) {
     if (r.stare === "nouă") tags.push(`<span class="tag nou">nou</span>`);
     else if (r.stare.startsWith("mutată")) tags.push(`<span class="tag mut" title="era ${esc(ZILE[r.anterior.zi - 1] + " " + ORE[r.anterior.slot - 1])}">mutat</span>`);
     else if (r.stare === "altă sală") tags.push(`<span class="tag sala" title="era ${esc(r.anterior.sala)}">altă sală</span>`);
   }
-  const linii = [];
-  if (ce.formatie) linii.push(esc(r.formatie));
-  if (ce.cadru) linii.push(esc(r.cadru));
-  linii.push(`sala ${esc(r.sala)}`);
-  return `<div class="act ${esc(r.tip)}${ce.muta ? " mutabil" : ""}" title="${esc(TIP[r.tip])}${ce.muta ? " – apăsați ca să mutați" : ""}"${ce.muta ? ` data-act="${r.activitate_id}" tabindex="0" role="button"` : ""}><b>${esc(r.disciplina)}</b> (${esc(r.tip)})${tags.join("")}<div class="m">${linii.join(" · ")}</div></div>`;
+  return `<div class="act ${esc(r.tip)}${ce.muta ? " mutabil" : ""}" title="${esc(TIP[r.tip])}${r.saptamani !== "toate" ? `, săptămâni ${r.saptamani}` : ""}${ce.muta ? " – apăsați ca să mutați" : ""}"${ce.muta ? ` data-act="${r.activitate_id}" tabindex="0" role="button"` : ""}><b>${esc(r.disciplina)}</b> (${esc(r.tip)})${tags.join("")}<div class="m">${esc(detalii(r, ce))}</div></div>`;
+}
+// caseta împărțită pe diagonală: săptămânile impare sus, cele pare jos; n = rânduri de text în fiecare jumătate, pe hârtie
+function diaHtml({ sus, jos }, ce, n) {
+  const j = (r, cls) => (r ? actHtml(r, ce).replace('class="act ', `class="act ${cls} `).replace("><b>", "><i></i><b>") : `<div class="${cls}"></div>`);
+  const cul = (r) => (r ? `var(--${r.tip.toLowerCase()})` : "transparent");
+  return `<div class="dia" style="--a:${cul(sus)};--b:${cul(jos)};--n:${n}">${j(sus, "sus")}${j(jos, "jos")}</div>`;
+}
+// Mărimea scrisului pe hârtie: cea mai mare cu care săptămâna încape pe o pagină A4 culcată.
+// [clasa, scris în px, înălțimea unui rând, înălțimea minimă a unui interval, spațiu în plus la fiecare casetă]; la fel ca în style.css
+const PE_HARTIE = [["p14", 14, 1.2, 92, 16], ["p12", 12, 1.2, 70, 10], ["p10", 10, 1.2, 44, 7], ["p9", 9.5, 1.12, 24, 4], ["p8", 8.5, 1.1, 20, 3]], INALT = 655, LAT = 192;
+function pentruHartie(pe, ce) {
+  const text = (r) => (r ? [`${r.disciplina} (${r.tip})${r.saptamani === "toate" ? "" : " impar"}`, detalii(r, ce)] : []);
+  for (const [cls, px, lh, min, plus] of PE_HARTIE) {
+    const W = LAT / (px * 0.54), n = new Map();
+    let h = 0;
+    for (let s = 1; s <= 6; s++) h += Math.max(min, ...ZILE.map((_, z) => (pe.get(z * 6 + s) || []).reduce((t, c) => {
+      if (!c.r) { n.set(c, triunghiuri(text(c.sus), text(c.jos), W, 0.88).n); return t + 2 * n.get(c) * px * lh + plus; }
+      const [a, b] = text(c.r); return t + (Math.ceil(a.length / W) + Math.ceil(b.length * 0.88 / W)) * px * lh + plus;
+    }, 4)));
+    if (h <= INALT || cls === PE_HARTIE.at(-1)[0]) return { cls, n };
+  }
 }
 function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
   const pe = new Map();
   for (const r of lista) if (r.zi) (pe.get(r.interval_id) || pe.set(r.interval_id, []).get(r.interval_id)).push(r);
-  // doar pentru printare: câte rânduri de activități are pagina; mai aerisit sau mai strâns, ca să încapă pe o foaie
-  let n = 0;
-  for (let s = 0; s < 6; s++) n += Math.max(1, ...ZILE.map((_, z) => (pe.get(z * 6 + s + 1) || []).length));
-  let h = `<div class="week${n <= 7 ? " rar" : n > 18 ? " dens" : ""}"><div class="h blank"></div>`;
+  for (const [t, l] of pe) pe.set(t, casete(l.sort((a, b) => a.formatie.localeCompare(b.formatie))));
+  const { cls, n } = pentruHartie(pe, ce);
+  let h = `<div class="week ${cls}"><div class="h blank"></div>`;
   // pe ecran lat: coloane = zile; pe telefon: CSS pune zilele una sub alta
   const cel = (z, s) => {
-    const l = (pe.get(z * 6 + s + 1) || []).sort((a, b) => a.formatie.localeCompare(b.formatie));
-    return `<div class="slot${l.length ? "" : " gol"}" style="grid-column:${z + 2};grid-row:${s + 2}"><span class="tm">${ORE[s]}</span>${l.map((r) => actHtml(r, ce)).join("")}</div>`;
+    const l = pe.get(z * 6 + s + 1) || [];
+    return `<div class="slot${l.length ? "" : " gol"}" style="grid-column:${z + 2};grid-row:${s + 2}"><span class="tm">${ORE[s]}</span>${l.map((c) => (c.r ? actHtml(c.r, ce) : diaHtml(c, ce, n.get(c)))).join("")}</div>`;
   };
   for (let z = 0; z < 5; z++) h += `<div class="h" style="grid-column:${z + 2};grid-row:1">${ZILE[z]}</div>`;
   for (let s = 0; s < 6; s++) h += `<div class="t" style="grid-column:1;grid-row:${s + 2}">${ORE[s]}</div>`;
   for (let z = 0; z < 5; z++) for (let s = 0; s < 6; s++) h += cel(z, s);
-  return h + "</div>";
+  const legenda = lista.some((r) => r.zi && r.saptamani !== "toate") ? `<p class="legenda">Caseta tăiată pe diagonală: sus săptămânile impare, jos săptămânile pare.</p>` : "";
+  return h + "</div>" + legenda;
 }
 // pe telefon grid-ul are o singură coloană: așezăm zilele în ordine (antet zi, apoi cele 6 intervale)
 const mq = matchMedia("(max-width:760px)");
@@ -177,6 +195,18 @@ function aranjeaza() {
     });
   });
 }
+// pe ecran, casetele pe diagonală cresc până când textul încape în jumătatea lui (pe hârtie, din --n)
+function potriveste() {
+  let l = [...document.querySelectorAll(".dia")];
+  l.forEach((d) => d.style.removeProperty("--h"));
+  for (let k = 0; l.length && k < 40; k++) {
+    l = l.filter((d) => [...d.children].some((j) => j.scrollHeight > j.clientHeight + 1));
+    const h = l.map((d) => d.clientHeight + 8);
+    l.forEach((d, i) => d.style.setProperty("--h", h[i] + "px"));
+  }
+}
+let lat = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== lat && !sePrinteaza) { lat = innerWidth; potriveste(); } });
 mq.addEventListener("change", aranjeaza);
 addEventListener("beforeprint", () => { sePrinteaza = true; aranjeaza(); });
 addEventListener("afterprint", () => { sePrinteaza = false; aranjeaza(); });
@@ -187,7 +217,7 @@ function eticheteaza() {
     t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { td.dataset.l = cap[i] || ""; }));
   });
 }
-new MutationObserver(() => { aranjeaza(); eticheteaza(); }).observe(document.getElementById("app"), { childList: true, subtree: true });
+new MutationObserver(() => { aranjeaza(); eticheteaza(); potriveste(); }).observe(document.getElementById("app"), { childList: true, subtree: true });
 
 // ------------------------------------------------------------------ Excel și printare
 // despre = ce conține orarul („seria IEI1”); complet = și butonul cu toate foile (administrator)

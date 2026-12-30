@@ -1,4 +1,5 @@
 // Fișierele Excel, făcute direct în browser (biblioteca ExcelJS se încarcă doar la prima descărcare).
+import { casete, detalii, triunghiuri } from "./diagonala.js";
 import { AN_UNIVERSITAR, SEMESTRU, DATE_SIMULATE } from "./config.js";
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
@@ -10,6 +11,8 @@ const linie = { style: "thin", color: { argb: "FF999999" } }, CHENAR = { top: li
 const MIJLOC = { wrapText: true, vertical: "middle", horizontal: "center" };
 const plin = (c) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + c } });
 export const titluOrar = (despre) => `Orar FAIMA, sem. ${SEMESTRU}, ${AN_UNIVERSITAR} – ${despre}${DATE_SIMULATE ? " (date simulate)" : ""}`;
+
+const LEGENDA = "Celula tăiată pe diagonală: sus săptămânile impare, jos săptămânile pare.";
 
 let incarcata = null;
 function biblioteca() {
@@ -29,6 +32,25 @@ async function descarca(wb, nume) {
 const pagina = (ws, repeta) => { ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: repeta, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }; };
 // înălțimea unui rând după text (aproximativ 13 puncte pe linie); Excel nu acceptă mai mult de 409
 const inaltime = (text, latime) => Math.min(409, 13 * text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / latime)), 0) + 6);
+// Celulă tăiată pe diagonală: săptămânile impare sus, cele pare jos. Întoarce înălțimea necesară și funcția care
+// așază textul după ce se știe înălțimea finală a rândului (o celulă vecină poate fi mai înaltă).
+function diagonala(c, sus, jos, latime, marime) {
+  const W = Math.round(latime * 1.08 * 10 / marime), t = triunghiuri(sus, jos, Math.round(W * 0.88)), rand = marime * 1.32;
+  c.font = { size: marime };
+  c.border = { ...CHENAR, diagonal: { up: true, down: false, style: "thin", color: { argb: "FF666666" } } };
+  const h = Math.min(409, 2 * t.n * rand + 4);
+  return [h, (H) => {
+    if (!sus.length || !jos.length) {
+      c.value = (sus.length ? t.sus : t.jos).filter(Boolean).join("\n");
+      c.alignment = { wrapText: true, vertical: sus.length ? "top" : "bottom", horizontal: sus.length ? "left" : "right" };
+      return;
+    }
+    // Excel nu poate alinia separat cele două jumătăți, așa că textul de jos e împins spre dreapta cu spații
+    const gol = Array(Math.max(0, Math.floor((H - h) / rand))).fill("");
+    c.value = [...t.sus, ...gol, ...t.jos.map((l) => l && "\u00a0".repeat(Math.max(0, Math.floor((W - 1 - l.length) * 2))) + l)].join("\n");
+    c.alignment = { wrapText: true, vertical: "top", horizontal: "left" };
+  }];
+}
 const ordonate = (l) => [...l].sort((a, b) => a.zi - b.zi || a.slot - b.slot || a.formatie.localeCompare(b.formatie));
 
 function antet(ws, rand, valori) {
@@ -56,26 +78,32 @@ export async function excelVedere(lista, ce, despre, nume) {
   const l = ordonate(lista);
   let rand = 3;
   for (let s = 1; s <= 6; s++) {
-    const pe = ZILE.map((_, z) => l.filter((r) => r.zi === z + 1 && r.slot === s));
-    const n = Math.max(1, ...pe.map((x) => x.length)); // fiecare activitate în celula ei
+    const pe = ZILE.map((_, z) => casete(l.filter((r) => r.zi === z + 1 && r.slot === s)));
+    const n = Math.max(1, ...pe.map((x) => x.length)); // fiecare casetă în celula ei
     for (let i = 0; i < n; i++) {
-      let h = n === 1 ? 32 : 0;
+      let h = n === 1 ? 32 : 0; const deAsezat = [];
       pe.forEach((x, z) => {
-        const c = ws.getCell(rand + i, z + 2), r = x[i];
+        const c = ws.getCell(rand + i, z + 2), k = x[i], r = k?.r;
         c.border = { left: linie, right: linie, ...(i === 0 ? { top: linie } : {}), ...(i === n - 1 ? { bottom: linie } : {}) };
-        if (!r) return;
-        const sus = `${r.disciplina} (${r.tip})`;
-        const jos = [ce.formatie && r.formatie, ce.cadru && r.cadru, `sala ${r.sala}`, r.saptamani !== "toate" && `săpt. ${r.saptamani}`].filter(Boolean).join(" · ");
+        if (!k) return;
+        if (!r) {
+          const f = (r) => (r ? [`${r.disciplina} (${r.tip})`, detalii(r, ce)] : []), tip = [k.sus, k.jos].filter(Boolean).map((r) => r.tip);
+          const [hd, pune] = diagonala(c, f(k.sus), f(k.jos), 30, 9); h = Math.max(h, hd); deAsezat.push(pune);
+          if (tip.every((t) => t === tip[0])) c.fill = plin(CUL_TIP[tip[0]]);
+          return;
+        }
+        const sus = `${r.disciplina} (${r.tip})`, jos = detalii(r, ce);
         c.value = { richText: [{ text: sus, font: { bold: true, size: 10 } }, { text: "\n" + jos, font: { size: 9 } }] };
         c.alignment = MIJLOC; c.fill = plin(CUL_TIP[r.tip]); c.border = CHENAR;
         h = Math.max(h, inaltime(sus + "\n" + jos, 28));
       });
-      ws.getRow(rand + i).height = h;
+      ws.getRow(rand + i).height = h; deAsezat.forEach((f) => f(h));
     }
     if (n > 1) ws.mergeCells(rand, 1, rand + n - 1, 1);
     const c = ws.getCell(rand, 1); c.value = ORE[s - 1]; c.font = { bold: true }; c.alignment = MIJLOC; c.border = CHENAR;
     rand += n;
   }
+  if (l.some((r) => r.saptamani !== "toate")) { ws.getCell(rand, 1).value = LEGENDA; ws.getCell(rand, 1).font = { italic: true, size: 9 }; }
   ws.views = [{ state: "frozen", xSplit: 1, ySplit: 2 }];
   pagina(ws, "1:2");
   foaieLista(wb, l);
@@ -95,7 +123,7 @@ export async function excelComplet(orar, D, despre) {
     ws.addRow([n, sa ? f(sa) : "", f(st)]);
   ws.addRow([]); ws.addRow(["Față de anul trecut", "Nr. activități"]).font = { bold: true };
   for (const [k, v] of Object.entries(st.pe_stare)) { const r = ws.addRow([k, v]); if (CUL_STARE[k]) r.getCell(1).fill = plin(CUL_STARE[k]); }
-  ws.addRow([]); ws.addRow(["Culorile de mai sus sunt folosite în foile pe serii. În foaia Profesori, fundalul arată preferința cadrului: verde, portocaliu sau roșu."]);
+  ws.addRow([]); ws.addRow([LEGENDA]); ws.addRow(["Culorile de mai sus sunt folosite în foile pe serii. În foaia Profesori, fundalul arată preferința cadrului: verde, portocaliu sau roșu."]);
   if (st.probleme_obligatorii.length) { ws.addRow([]); ws.addRow(["De rezolvat"]).font = { bold: true }; st.probleme_obligatorii.forEach((p) => ws.addRow([p])); }
   [40, 42, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   pagina(ws);
@@ -114,7 +142,7 @@ export async function excelComplet(orar, D, despre) {
     ws.mergeCells(2, 1, 3, 1); ws.mergeCells(2, 2, 3, 2);
     for (let z = 1; z <= 5; z++) {
       for (let s = 1; s <= 6; s++) {
-        const rd = 4 + (z - 1) * 6 + s - 1; let h = 24;
+        const rd = 4 + (z - 1) * 6 + s - 1, deAsezat = []; let h = 24;
         ws.getCell(rd, 2).value = ORE[s - 1]; ws.getCell(rd, 2).alignment = MIJLOC; ws.getCell(rd, 2).border = CHENAR;
         for (let c = 0; c < col.length; c++) ws.getCell(rd, 3 + c).border = CHENAR;
         const blocuri = [];
@@ -127,14 +155,20 @@ export async function excelComplet(orar, D, despre) {
         for (const b of blocuri) { const u = unite.at(-1); if (u && b.a <= u.b) { u.b = Math.max(u.b, b.b); u.r.push(...b.r); } else unite.push(b); }
         for (const u of unite) {
           const mare = u.r.some((r) => r.semigrupe.length !== u.b - u.a + 1);
-          const text = u.r.map((r) => [`${r.disciplina} (${r.tip})`, (mare || r.formatie_tip === "inscrisi") && r.formatie, r.cadru, r.sala + (r.saptamani !== "toate" ? `, săpt. ${r.saptamani}` : "")].filter(Boolean).join("\n")).join("\n—\n");
-          const c = ws.getCell(rd, 3 + u.a); c.value = text; c.alignment = MIJLOC; c.font = { size: 10 };
+          const linii = (r) => [`${r.disciplina} (${r.tip})`, (mare || r.formatie_tip === "inscrisi") && r.formatie, r.cadru, r.sala].filter(Boolean);
+          const c = ws.getCell(rd, 3 + u.a), lat = 24 * (u.b - u.a + 1);
+          if (u.b > u.a) ws.mergeCells(rd, 3 + u.a, rd, 3 + u.b);
+          if (u.r.every((r) => r.saptamani !== "toate")) {
+            const parte = (k) => u.r.filter((r) => r.saptamani === k).flatMap(linii);
+            const [hd, pune] = diagonala(c, parte("impare"), parte("pare"), lat, 10); h = Math.max(h, hd); deAsezat.push(pune);
+          } else {
+            const text = u.r.map((r) => linii(r).join("\n") + (r.saptamani !== "toate" ? `, săpt. ${r.saptamani}` : "")).join("\n—\n");
+            c.value = text; c.alignment = MIJLOC; c.font = { size: 10 }; h = Math.max(h, inaltime(text, lat - 2));
+          }
           const stare = ["mutată (altă zi/oră)", "nouă", "altă sală", "altă săptămână (pare/impare)"].find((k) => u.r.some((r) => r.stare === k));
           if (stare) c.fill = plin(CUL_STARE[stare]);
-          h = Math.max(h, inaltime(text, 22 * (u.b - u.a + 1)));
-          if (u.b > u.a) ws.mergeCells(rd, 3 + u.a, rd, 3 + u.b);
         }
-        ws.getRow(rd).height = h;
+        ws.getRow(rd).height = h; deAsezat.forEach((f) => f(h));
       }
       const rz = 4 + (z - 1) * 6; ws.mergeCells(rz, 1, rz + 5, 1);
       const c = ws.getCell(rz, 1); c.value = ZILE[z - 1]; c.font = { bold: true }; c.alignment = { ...MIJLOC, textRotation: 90 }; c.border = CHENAR;
@@ -153,14 +187,17 @@ export async function excelComplet(orar, D, despre) {
     antet(f, 1, [nume, ...Array.from({ length: 30 }, (_, i) => (i % 6 ? "" : ZILE[i / 6]))]); antet(f, 2, ["", ...Array.from({ length: 30 }, (_, i) => ORE[i % 6].slice(0, 5))]);
     f.mergeCells(1, 1, 2, 1); for (let z = 0; z < 5; z++) f.mergeCells(1, 2 + z * 6, 1, 7 + z * 6);
     randuri.forEach(([k, et], i) => {
-      let h = 30; const c0 = f.getCell(3 + i, 1); c0.value = et; c0.font = { bold: true }; c0.border = CHENAR; c0.alignment = { wrapText: true, vertical: "middle" };
+      let h = 30; const deAsezat = [], c0 = f.getCell(3 + i, 1); c0.value = et; c0.font = { bold: true }; c0.border = CHENAR; c0.alignment = { wrapText: true, vertical: "middle" };
       for (let t = 1; t <= 30; t++) {
         const c = f.getCell(3 + i, 1 + t), l = R.filter((r) => cheie(r) === k && r.interval_id === t), cul = fundal(k, t);
         c.border = CHENAR; c.alignment = MIJLOC; c.font = { size: 9 };
-        if (l.length) { c.value = l.map((r) => `${r.disciplina} (${r.tip})\n${r.formatie}, ${nume === "Săli" ? r.cadru : r.sala}${r.saptamani !== "toate" ? `, săpt. ${r.saptamani}` : ""}`).join("\n"); h = Math.max(h, inaltime(c.value, 17)); }
+        if (l.length && l.every((r) => r.saptamani !== "toate")) {
+          const parte = (k) => l.filter((r) => r.saptamani === k).flatMap((r) => [`${r.disciplina} (${r.tip})`, `${r.formatie}, ${nume === "Săli" ? r.cadru : r.sala}`]);
+          const [hd, pune] = diagonala(c, parte("impare"), parte("pare"), 18, 9); h = Math.max(h, hd); deAsezat.push(pune);
+        } else if (l.length) { c.value = l.map((r) => `${r.disciplina} (${r.tip})\n${r.formatie}, ${nume === "Săli" ? r.cadru : r.sala}${r.saptamani !== "toate" ? `, săpt. ${r.saptamani}` : ""}`).join("\n"); h = Math.max(h, inaltime(c.value, 17)); }
         if (cul) c.fill = plin(cul);
       }
-      f.getRow(3 + i).height = h;
+      f.getRow(3 + i).height = h; deAsezat.forEach((p) => p(h));
     });
     for (let t = 1; t <= 30; t++) f.getColumn(1 + t).width = 18;
     f.views = [{ state: "frozen", xSplit: 1, ySplit: 2 }]; pagina(f, "1:2");
