@@ -55,5 +55,9 @@ export async function salveazaPreferinte(lista) {
 // salvează orarul ca versiune nouă, apoi îl publică (baza reverifică regulile obligatorii)
 export async function publicaOrar(orar) {
   const id = await apel("salveaza_versiune", { p_orar: orar, p_an_universitar: AN_UNIVERSITAR, p_semestru: SEMESTRU });
-  await apel("publica_versiune", { p_versiune: id });
+  try { await apel("publica_versiune", { p_versiune: id }); }
+  catch (e) { // refuzat: nu lăsăm în bază o versiune pe care n-o mai folosește nimeni
+    await sb.from("versiuni_orar").delete().eq("id", id).eq("stare", "ciorna");
+    throw e;
+  }
 }

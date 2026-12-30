@@ -1,4 +1,5 @@
 import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar } from "./date.js";
+import { locuri, muta, esteBisaptamanala } from "./mutare.js";
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
 const ORE = ["08–10", "10–12", "12–14", "14–16", "16–18", "18–20"];
@@ -24,13 +25,13 @@ async function porneste() {
   indexeaza();
   user = c.rol === "admin" ? { rol: "admin" } : c.rol === "profesor" ? { rol: "profesor", id: c.cadru_id }
     : { rol: "student", id: D.studenti[0].nr_matricol };
-  ultim = null; ciorna = null; tab = null;
+  ultim = null; pasi = []; ciorna = null; tab = null;
   document.body.classList.remove("acasa");
   deseneaza();
 }
 async function iesi() {
   await iesire();
-  D = ORAR = user = tab = ultim = ciorna = null;
+  D = ORAR = user = tab = ultim = ciorna = null; pasi = [];
   login();
 }
 
@@ -58,7 +59,7 @@ function deseneaza() {
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   $("app").innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}</div><section id="vz"></section>`;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; deseneaza(); }));
-  if (!ORAR && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
+  if (!ORAR && !(ultim && user.rol === "admin") && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
     $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
     return;
   }
@@ -142,7 +143,7 @@ function actHtml(r, ce) {
   if (ce.formatie) linii.push(esc(r.formatie));
   if (ce.cadru) linii.push(esc(r.cadru));
   linii.push(`sala ${esc(r.sala)}`);
-  return `<div class="act ${esc(r.tip)}" title="${esc(TIP[r.tip])}"><b>${esc(r.disciplina)}</b> (${esc(r.tip)})${tags.join("")}<div class="m">${linii.join(" · ")}</div></div>`;
+  return `<div class="act ${esc(r.tip)}${ce.muta ? " mutabil" : ""}" title="${esc(TIP[r.tip])}${ce.muta ? " – apăsați ca să mutați" : ""}"${ce.muta ? ` data-act="${r.activitate_id}" tabindex="0" role="button"` : ""}><b>${esc(r.disciplina)}</b> (${esc(r.tip)})${tags.join("")}<div class="m">${linii.join(" · ")}</div></div>`;
 }
 function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
   const pe = new Map();
@@ -183,7 +184,7 @@ const nrAct = (l) => (l.length === 1 ? "o activitate" : `${l.length} activităț
 const materii = (lista) => [...new Map(lista.map((r) => [r.disciplina_cod, `${r.disciplina} (${r.disciplina_cod})`]))].sort((a, b) => a[1].localeCompare(b[1], "ro"));
 
 function vAdminOrar() {
-  const f = filtru, R = ORAR.rezultat.filter((r) => r.zi);
+  const f = filtru, O = ultim || ORAR, R = O.rezultat.filter((r) => r.zi), neplasate = O.rezultat.filter((r) => !r.zi);
   let campuri, lista, ce;
   if (f.fel === "formatie") {
     const grupe = D.grupe.filter((g) => !f.serie || g.serie_id === +f.serie);
@@ -206,13 +207,19 @@ function vAdminOrar() {
     lista = f.sala ? R.filter((r) => r.sala === f.sala) : R;
     ce = { formatie: true, cadru: true };
   }
-  $("vz").innerHTML = `<div class="row filtre">
+  $("vz").innerHTML = `${seGenereaza ? `<div class="note">Se generează un orar nou. Mutările manuale sunt oprite până se termină.</div>` : ciornaHtml()}<div class="row filtre">
       <label class="filtru"><span>Arată orarul pe</span><select id="f-fel">${[["formatie", "Serie / grupă / semigrupă"], ["cadru", "Cadru didactic / materie"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === f.fel ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       ${campuri}
     </div>
-    <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(ORAR.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut.</p>
-    ${lista.length ? grila(lista, { ...ce, stare: true }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
+    <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(O.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut. Apăsați pe o activitate ca s-o mutați.</p>
+    ${neplasate.length ? `<div class="note"><b>Neplasate:</b> ${neplasate.map((r) => `<button data-act="${r.activitate_id}">${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</button>`).join(" ")}</div>` : ""}
+    ${lista.length ? grila(lista, { ...ce, stare: true, muta: !seGenereaza }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
   const la = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target.value); vAdminOrar(); $(id)?.focus(); }; };
+  legaCiorna(vAdminOrar);
+  document.querySelectorAll("#vz [data-act]").forEach((el) => {
+    el.onclick = () => fereastraMutare(+el.dataset.act);
+    if (el.tagName !== "BUTTON") el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
+  });
   la("f-fel", (v) => { f.fel = v; });
   la("f-serie", (v) => { f.serie = v; f.grupa = f.semigrupa = ""; });
   la("f-grupa", (v) => { f.grupa = v; f.semigrupa = ""; if (v) f.serie = String(ix.grupa.get(+v).serie_id); });
@@ -220,6 +227,94 @@ function vAdminOrar() {
   la("f-cadru", (v) => { f.cadru = v; if (v && f.disciplina && !R.some((r) => r.cadru_id === +v && r.disciplina_cod === f.disciplina)) f.disciplina = ""; });
   la("f-disciplina", (v) => { f.disciplina = v; });
   la("f-sala", (v) => { f.sala = v; });
+}
+
+// ------------------------------------------------------------------ admin: ciornă și mutare manuală
+// „ultim” este orarul în lucru (generat sau modificat manual), nepublicat încă; „pasi” ține variantele dinaintea fiecărei mutări.
+let pasi = [], sePublica = false, seGenereaza = false;
+const manuale = (o) => /, modificat manual /.test(o?.generat_la || "");
+addEventListener("beforeunload", (e) => { if (ultim) e.preventDefault(); });
+
+function ciornaHtml() {
+  if (!ultim) return "";
+  const p = ultim.statistici.probleme_obligatorii.length;
+  return `<div class="note ciorna"><b>Ciornă nepublicată.</b> Profesorii și studenții văd încă orarul publicat.
+    ${pasi.length ? `${pasi.length === 1 ? "O mutare manuală" : `${pasi.length} mutări manuale`} în această ciornă.` : ""}${p ? ` <b>Reguli obligatorii încălcate: ${p}.</b>` : ""}
+    <div class="row"><button class="pri" id="c-pub"${sePublica ? " disabled" : ""}>Publică</button>${pasi.length ? `<button id="c-inapoi"${sePublica ? " disabled" : ""}>Anulează ultima mutare</button>` : ""}
+    <button id="c-renunta"${sePublica ? " disabled" : ""}>Renunță la ciornă</button><span id="c-st" class="muted" role="status"></span></div></div>`;
+}
+async function publicaCiorna() {
+  if (sePublica || !ultim) return null;
+  const nou = ultim; sePublica = true;
+  try {
+    await publicaOrar(nou);
+    if (user) { ORAR = nou; ultim = null; pasi = []; }
+    return "";
+  } catch (err) { return err.message; } finally { sePublica = false; }
+}
+function legaCiorna(redeseneaza) {
+  if (!$("c-pub")) return;
+  const fila = tab;
+  $("c-pub").onclick = async () => {
+    document.querySelectorAll(".ciorna button").forEach((b) => (b.disabled = true)); $("c-st").textContent = "Se publică…";
+    const eroare = await publicaCiorna();
+    if (!user || tab !== fila) return;
+    redeseneaza();
+    if (eroare) $("c-st").textContent = "Nu s-a publicat: " + eroare;
+    else $("vz").insertAdjacentHTML("afterbegin", `<p class="ok" role="status">Publicat. Profesorii și studenții văd acum acest orar.</p>`);
+  };
+  if ($("c-inapoi")) $("c-inapoi").onclick = () => { ultim = pasi.pop(); redeseneaza(); };
+  $("c-renunta").onclick = () => { ultim = null; pasi = []; redeseneaza(); };
+}
+
+const undeEste = (r) => (r.zi ? `${ZILE[r.zi - 1]} ${ORE[r.slot - 1]}, sala ${r.sala}${r.saptamani !== "toate" ? ", săpt. " + r.saptamani : ""}` : "neplasată");
+function fereastraMutare(id) {
+  if (sePublica || seGenereaza) return;
+  const O = ultim || ORAR, x = O.rezultat.find((r) => r.activitate_id === id), bis = esteBisaptamanala(D, id);
+  let sapt = bis ? x.saptamani || "impare" : "toate", ales = null, sala = null;
+  const dlg = document.createElement("dialog");
+  dlg.className = "mutare"; dlg.setAttribute("aria-labelledby", "mt-titlu");
+  $("vz").append(dlg);
+  dlg.onclose = () => { dlg.remove(); document.querySelector(`#vz [data-act="${id}"]`)?.focus(); };
+  const deseneazaDlg = () => {
+    const L = locuri(O.rezultat, D, id, sapt), sus = dlg.scrollTop;
+    const loc = ales && L[ales - 1], proba = loc && !loc.probleme.length;
+    if (proba && !loc.sali.some((s) => s.cod === sala)) sala = (loc.sali.find((s) => s.cod === x.sala) || loc.sali[0]).cod;
+    let h = `<div class="week mt"><div class="h blank"></div>`;
+    for (let z = 0; z < 5; z++) h += `<div class="h" style="grid-column:${z + 2};grid-row:1">${ZILE[z]}</div>`;
+    for (let s = 0; s < 6; s++) h += `<div class="t" style="grid-column:1;grid-row:${s + 2}">${ORE[s]}</div>`;
+    for (let z = 0; z < 5; z++) for (let s = 0; s < 6; s++) {
+      const l = L[z * 6 + s], liber = !l.probleme.length, aici = x.interval_id === l.interval_id;
+      const txt = (aici ? "<b>Aici este acum</b><br>" : "") + (liber ? `Liber · ${l.sali.length} ${l.sali.length === 1 ? "sală" : "săli"}${l.culoare ? `<br><span class="sw ${l.culoare}"></span> ${CUL[l.culoare]}` : ""}` : esc(l.probleme[0]) + (l.probleme.length > 1 ? ` <span title="${esc(l.probleme.slice(1).join("; "))}">+${l.probleme.length - 1}</span>` : ""));
+      h += `<div class="slot ${liber ? "liber" : "ocupat"}${ales === l.interval_id ? " ales" : ""}" data-t="${l.interval_id}" style="grid-column:${z + 2};grid-row:${s + 2}" ${liber ? `role="button" tabindex="0" aria-pressed="${ales === l.interval_id}"` : ""}><span class="tm">${ORE[s]}</span><span>${txt}</span></div>`;
+    }
+    h += "</div>";
+    let jos = `<p class="muted">Alegeți un interval liber.</p>`, nou = null;
+    if (proba) {
+      const acelasi = x.interval_id === ales && x.saptamani === sapt && x.sala === sala;
+      nou = acelasi ? null : muta(O, D, id, { interval_id: ales, saptamani: sapt, sala });
+      const a = O.statistici, b = nou?.statistici, dif = (k, t) => (b[k] !== a[k] ? `<li class="${b[k] > a[k] ? "rau" : "bun"}">${t}: ${a[k]} → ${b[k]}</li>` : "");
+      const efect = nou && dif("ferestre_semigrupe", "ferestre la studenți") + dif("schimbari_cladire", "schimbări de clădire într-o zi") + dif("zile_cu_o_activitate", "zile cu o singură activitate") + dif("portocalii", "ore în intervale portocalii") + dif("verzi", "ore în intervale verzi").replace(/class="(rau|bun)"/, (m, c) => `class="${c === "rau" ? "bun" : "rau"}"`);
+      jos = `<div class="row filtre"><label class="filtru"><span>Sală</span><select id="mt-sala">${loc.sali.map((s) => `<option${s.cod === sala ? " selected" : ""} value="${esc(s.cod)}">${esc(s.cod)} (${s.capacitate} locuri)</option>`).join("")}</select></label>
+        <button class="pri" id="mt-ok" ${nou ? "" : "disabled"}>Mută ${ZILE[Math.floor((ales - 1) / 6)]} ${ORE[(ales - 1) % 6]}</button></div>
+        ${nou ? (efect ? `<ul class="efect">${efect}</ul>` : `<p class="muted">Indicatorii orarului rămân la fel.</p>`) : `<p class="muted">Este locul actual. Alegeți altă sală sau alt interval.</p>`}`;
+    }
+    dlg.innerHTML = `<div class="row mt-sus"><h2 id="mt-titlu">${esc(x.disciplina)} (${esc(TIP[x.tip])})</h2><button id="mt-x" aria-label="Închide">Închide</button></div>
+      <p class="muted">${esc(x.formatie)} · ${esc(x.cadru)} · ${x.nr_studenti} studenți<br>Acum: ${esc(undeEste(x))}</p>
+      ${bis ? `<div class="pal" role="group" aria-label="Săptămâni">${["impare", "pare"].map((k) => `<button data-s="${k}" aria-pressed="${sapt === k}">săptămâni ${k}</button>`).join("")}</div>` : ""}
+      ${h}<div class="mt-jos">${jos}</div>`;
+    dlg.scrollTop = sus;
+    $("mt-x").onclick = () => dlg.close();
+    dlg.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sapt = b.dataset.s; deseneazaDlg(); dlg.querySelector(`[data-s="${sapt}"]`).focus(); }));
+    dlg.querySelectorAll(".liber").forEach((el) => {
+      el.onclick = () => { ales = +el.dataset.t; deseneazaDlg(); dlg.querySelector(`[data-t="${ales}"]`).focus({ preventScroll: true }); dlg.querySelector(".mt-jos").scrollIntoView({ block: "nearest" }); };
+      el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
+    });
+    if ($("mt-sala")) $("mt-sala").onchange = (e) => { sala = e.target.value; deseneazaDlg(); $("mt-sala").focus(); };
+    if ($("mt-ok")) $("mt-ok").onclick = () => { if (!nou) return; pasi.push(ultim); ultim = nou; dlg.close(); vAdminOrar(); };
+  };
+  deseneazaDlg();
+  dlg.showModal();
 }
 
 // ------------------------------------------------------------------ admin: generare
@@ -245,44 +340,41 @@ function vGenerare() {
     (cur.statistici.probleme_obligatorii.length ? `<div class="note"><b>De rezolvat:</b><br>${cur.statistici.probleme_obligatorii.map(esc).join("<br>")}</div>` : `<p class="ok">Toate regulile obligatorii sunt respectate.</p>`);
   $("vz").innerHTML = `<h2>Generează orarul</h2>
     <p class="muted">Generatorul pornește de la orarul de anul trecut, păstrează tot ce se poate și mută doar ce nu mai merge. Folosește preferințele salvate acum de cadre.</p>
-    <div class="row"><button class="pri" id="g-run">Generează din nou</button>
-      <button id="g-pub" ${ultim ? "" : "disabled"}>Publică acest orar</button>
-      <span id="g-st" class="muted" role="status">${ultim ? "Orar nou generat, încă nepublicat." : ORAR ? `Orarul publicat: generat ${esc(ORAR.generat_la)}.` : ""}</span></div>
+    ${manuale(cur) ? `<div class="note">Orarul are mutări manuale. O generare nouă pornește din nou de la orarul de anul trecut și nu le păstrează.</div>` : ""}
+    <div class="row"><button class="pri" id="g-run"${sePublica || seGenereaza ? " disabled" : ""}>${seGenereaza ? `<span class="spin"></span> Se generează…` : "Generează din nou"}</button>
+      <button id="g-pub" ${ultim && !sePublica && !seGenereaza ? "" : "disabled"}>Publică acest orar</button>
+      <span id="g-st" class="muted" role="status">${ultim ? "Ciornă încă nepublicată." : ORAR ? `Orarul publicat: generat ${esc(ORAR.generat_la)}.` : ""}</span></div>
     ${curHtml}`;
   $("g-run").onclick = async () => {
     const b = $("g-run"), st = $("g-st"); b.disabled = $("g-pub").disabled = true; b.innerHTML = `<span class="spin"></span> Se generează…`;
-    const gata = (text) => { st.textContent = text; b.disabled = false; b.textContent = "Generează din nou"; $("g-pub") && ($("g-pub").disabled = !ultim); };
+    seGenereaza = true;
+    const gata = (text) => { seGenereaza = false; if (tab !== "gen" || !$("g-run")) return; st.textContent = text; b.disabled = false; b.textContent = "Generează din nou"; $("g-pub") && ($("g-pub").disabled = !ultim); };
     try {
       const r = await incarca(); // preferințele pot fi salvate între timp de pe alte calculatoare
       if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
       D = r.date; PREF_LA = r.prefActualizate; indexeaza();
     } catch (err) { return gata(err.message); }
     const w = new Worker("worker.js", { type: "module" });
-    w.onmessage = (e) => { w.terminate(); if (!user) return; ultim = e.data; if (tab === "gen") vGenerare(); };
+    w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; if (tab === "gen") vGenerare(); else if (tab === "orar") vAdminOrar(); };
     w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
     w.postMessage(D);
   };
   $("g-pub").onclick = async () => {
-    const st = $("g-st"), nou = ultim;
-    $("g-pub").disabled = $("g-run").disabled = true; st.textContent = "Se publică…";
-    try {
-      await publicaOrar(nou);
-      ORAR = nou; ultim = null;
-      if (tab === "gen") { vGenerare(); $("g-st").textContent = "Publicat. Profesorii și studenții văd acum acest orar."; }
-    } catch (err) {
-      st.textContent = "Nu s-a publicat: " + err.message;
-      if ($("g-pub")) $("g-pub").disabled = $("g-run").disabled = false;
-    }
+    $("g-pub").disabled = $("g-run").disabled = true; $("g-st").textContent = "Se publică…";
+    const eroare = await publicaCiorna();
+    if (!user || tab !== "gen") return;
+    vGenerare();
+    $("g-st").textContent = eroare ? "Nu s-a publicat: " + eroare : "Publicat. Profesorii și studenții văd acum acest orar.";
   };
 }
 
 // ------------------------------------------------------------------ admin: modificări
 function vModificari() {
-  const l = ORAR.rezultat.filter((r) => r.stare !== "neschimbată");
+  const O = ultim || ORAR, l = O.rezultat.filter((r) => r.stare !== "neschimbată");
   const f = (a) => (a ? `${ZILE[a.zi - 1]} ${ORE[a.slot - 1]}, ${a.sala}${a.saptamani !== "toate" ? ", săpt. " + a.saptamani : ""}` : "—");
-  $("vz").innerHTML = `<h2>Ce s-a schimbat față de anul trecut</h2><p class="muted">${l.length} din ${ORAR.rezultat.length} activități.</p>
+  $("vz").innerHTML = `<h2>Ce s-a schimbat față de anul trecut</h2><p class="muted">${l.length} din ${O.rezultat.length} activități${ultim ? ", în ciorna nepublicată" : ""}.</p>
     <div class="scroll"><table class="stack"><thead><tr><th>Schimbare</th><th>Activitate</th><th>Cadru</th><th>Anul trecut</th><th>Acum</th><th>De ce</th></tr></thead><tbody>
-    ${l.map((r) => `<tr><td>${esc(r.stare)}</td><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(f(r.anterior))}</td><td>${esc(f(r))}</td><td>${esc(r.motiv)}</td></tr>`).join("")}
+    ${l.map((r) => `<tr><td>${esc(r.stare)}</td><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(f(r.anterior))}</td><td>${esc(f(r.zi ? r : null))}</td><td>${esc(r.motiv)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 
