@@ -45,7 +45,6 @@ function indexeaza() {
   for (const r of D.inscrieri_optionale) (ix.inscr.get(r.student_id) || ix.inscr.set(r.student_id, new Set()).get(r.student_id)).add(r.disciplina_id);
 }
 const numeCadru = (c) => `${c.grad} ${c.prenume} ${c.nume}`;
-const serieDeSg = (sgId) => ix.grupa.get(ix.sg.get(sgId).grupa_id).serie_id;
 
 // ------------------------------------------------------------------ cadru general
 function deseneaza() {
@@ -176,28 +175,51 @@ mq.addEventListener("change", aranjeaza);
 new MutationObserver(() => aranjeaza()).observe(document.getElementById("app"), { childList: true, subtree: true });
 
 // ------------------------------------------------------------------ admin: orar
-let filtru = { fel: "serie", id: 1 };
+// Un filtru gol înseamnă „toate”.
+let filtru = { fel: "formatie", serie: "1", grupa: "", semigrupa: "", cadru: "", disciplina: "", sala: "" };
+const select = (id, eticheta, toate, optiuni, ales) => `<label class="filtru"><span>${eticheta}</span><select id="${id}">
+  <option value="">${toate}</option>${optiuni.map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(ales) ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+const nrAct = (l) => (l.length === 1 ? "o activitate" : `${l.length} activități`);
+const materii = (lista) => [...new Map(lista.map((r) => [r.disciplina_cod, `${r.disciplina} (${r.disciplina_cod})`]))].sort((a, b) => a[1].localeCompare(b[1], "ro"));
+
 function vAdminOrar() {
-  const opt = {
-    serie: D.serii.map((s) => [s.id, s.cod]),
-    semigrupa: D.semigrupe.map((s) => [s.id, s.cod]),
-    profesor: [...D.cadre_didactice].sort((a, b) => a.nume.localeCompare(b.nume, "ro")).map((c) => [c.id, `${c.nume} ${c.prenume}`]),
-    sala: D.sali.map((s) => [s.cod, `${s.cod} (${s.tip}, ${s.capacitate} loc.)${s.activa ? "" : " – inactivă"}`]),
-  };
-  if (!opt[filtru.fel].some(([k]) => String(k) === String(filtru.id))) filtru.id = opt[filtru.fel][0][0];
-  const R = ORAR.rezultat.filter((r) => r.zi);
-  const lista = filtru.fel === "serie" ? R.filter((r) => r.semigrupe.some((u) => serieDeSg(u) === +filtru.id) && !r.facultativ)
-    : filtru.fel === "semigrupa" ? R.filter((r) => r.semigrupe.includes(+filtru.id))
-    : filtru.fel === "profesor" ? R.filter((r) => r.cadru_id === +filtru.id) : R.filter((r) => r.sala === filtru.id);
-  $("vz").innerHTML = `<div class="row">
-      <label class="muted" for="f-fel">Arată orarul pe</label>
-      <select id="f-fel">${[["serie", "Serie"], ["semigrupa", "Semigrupă"], ["profesor", "Cadru didactic"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === filtru.fel ? " selected" : ""}>${v}</option>`).join("")}</select>
-      <select id="f-id" aria-label="Alege">${opt[filtru.fel].map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(filtru.id) ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
+  const f = filtru, R = ORAR.rezultat.filter((r) => r.zi);
+  let campuri, lista, ce;
+  if (f.fel === "formatie") {
+    const grupe = D.grupe.filter((g) => !f.serie || g.serie_id === +f.serie);
+    const idGrupe = new Set(grupe.map((g) => g.id));
+    const sgr = D.semigrupe.filter((s) => (f.grupa ? s.grupa_id === +f.grupa : idGrupe.has(s.grupa_id)));
+    campuri = select("f-serie", "Serie", "Toate seriile", D.serii.map((s) => [s.id, s.cod]), f.serie)
+      + select("f-grupa", "Grupă", "Toate grupele", grupe.map((g) => [g.id, g.cod]), f.grupa)
+      + select("f-semigrupa", "Semigrupă", "Toate semigrupele", sgr.map((s) => [s.id, s.cod]), f.semigrupa);
+    const alese = new Set(f.semigrupa ? [+f.semigrupa] : sgr.map((s) => s.id));
+    lista = !f.serie && !f.grupa && !f.semigrupa ? R : R.filter((r) => r.semigrupe.some((u) => alese.has(u)));
+    ce = { formatie: !f.semigrupa, cadru: true };
+  } else if (f.fel === "cadru") {
+    const ale = f.cadru ? R.filter((r) => r.cadru_id === +f.cadru) : R;
+    campuri = select("f-cadru", "Cadru didactic", "Toate cadrele", [...D.cadre_didactice].sort((a, b) => a.nume.localeCompare(b.nume, "ro")).map((c) => [c.id, `${c.nume} ${c.prenume}`]), f.cadru)
+      + select("f-disciplina", "Materie", "Toate materiile", materii(ale), f.disciplina);
+    lista = f.disciplina ? ale.filter((r) => r.disciplina_cod === f.disciplina) : ale;
+    ce = { formatie: true, cadru: !f.cadru };
+  } else {
+    campuri = select("f-sala", "Sală", "Toate sălile", D.sali.map((s) => [s.cod, `${s.cod} (${s.tip}, ${s.capacitate} loc.)${s.activa ? "" : " – inactivă"}`]), f.sala);
+    lista = f.sala ? R.filter((r) => r.sala === f.sala) : R;
+    ce = { formatie: true, cadru: true };
+  }
+  $("vz").innerHTML = `<div class="row filtre">
+      <label class="filtru"><span>Arată orarul pe</span><select id="f-fel">${[["formatie", "Serie / grupă / semigrupă"], ["cadru", "Cadru didactic / materie"], ["sala", "Sală"]].map(([k, v]) => `<option value="${k}"${k === f.fel ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      ${campuri}
     </div>
-    <p class="muted">${lista.length} activități · generat ${esc(ORAR.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut.</p>
-    ${grila(lista, { formatie: filtru.fel !== "semigrupa", cadru: filtru.fel !== "profesor", stare: true })}`;
-  $("f-fel").onchange = (e) => { filtru = { fel: e.target.value, id: null }; vAdminOrar(); };
-  $("f-id").onchange = (e) => { filtru.id = e.target.value; vAdminOrar(); };
+    <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(ORAR.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut.</p>
+    ${lista.length ? grila(lista, { ...ce, stare: true }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
+  const la = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target.value); vAdminOrar(); $(id)?.focus(); }; };
+  la("f-fel", (v) => { f.fel = v; });
+  la("f-serie", (v) => { f.serie = v; f.grupa = f.semigrupa = ""; });
+  la("f-grupa", (v) => { f.grupa = v; f.semigrupa = ""; if (v) f.serie = String(ix.grupa.get(+v).serie_id); });
+  la("f-semigrupa", (v) => { f.semigrupa = v; if (v) { const g = ix.sg.get(+v).grupa_id; f.grupa = String(g); f.serie = String(ix.grupa.get(g).serie_id); } });
+  la("f-cadru", (v) => { f.cadru = v; if (v && f.disciplina && !R.some((r) => r.cadru_id === +v && r.disciplina_cod === f.disciplina)) f.disciplina = ""; });
+  la("f-disciplina", (v) => { f.disciplina = v; });
+  la("f-sala", (v) => { f.sala = v; });
 }
 
 // ------------------------------------------------------------------ admin: generare
@@ -349,9 +371,15 @@ function vPrefProf() {
 function vOrarMeu() {
   const R = ORAR.rezultat.filter((r) => r.zi);
   if (user.rol === "profesor") {
-    const l = R.filter((r) => r.cadru_id === user.id);
-    const ore = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
-    $("vz").innerHTML = `<h2>Orarul meu</h2><p class="muted">${l.length} activități · ${ore} ore pe săptămână, în medie.</p>${grila(l, { formatie: true, cadru: false })}`;
+    const ale = R.filter((r) => r.cadru_id === user.id), m = materii(ale);
+    const arata = (cod) => {
+      const l = cod ? ale.filter((r) => r.disciplina_cod === cod) : ale;
+      const ore = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
+      $("vz").innerHTML = `<h2>Orarul meu</h2>${m.length > 1 ? `<div class="row filtre">${select("m-disciplina", "Materie", "Toate materiile", m, cod)}</div>` : ""}
+        <p class="muted">${nrAct(l)} · ${ore} ore pe săptămână, în medie.</p>${grila(l, { formatie: true, cadru: false })}`;
+      if ($("m-disciplina")) $("m-disciplina").onchange = (e) => { arata(e.target.value); $("m-disciplina").focus(); };
+    };
+    arata("");
     return;
   }
   const s = ix.stud.get(user.id), ins = ix.inscr.get(s.id) || new Set();

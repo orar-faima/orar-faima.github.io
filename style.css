@@ -120,3 +120,6 @@ body.acasa main{max-width:none;padding:0}
 .mini i.C{background:#fff}.mini i.S{background:#F2C811}.mini i.L{background:#f0a9bd}.mini i.P{background:#e9d3b0}
 .who button:hover{background:#ffffff1a}
 button.pri:hover{background:#5a1529}
+
+.filtre{align-items:end}.filtru{display:grid;gap:4px;min-width:0}.filtru span{font-size:13px;color:var(--muted)}.filtru select{max-width:100%}
+@media(max-width:760px){.filtru,.filtru select{width:100%}}
