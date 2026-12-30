@@ -22,3 +22,10 @@ Nu puneți aici cheia secretă (`sb_secret_…` / `service_role`) sau parola baz
 Orarul public al unei grupe: `?grupa=IEI1-1` sau `?grupa=IEI1-1a`, dacă administratorul a pornit linkurile din Setări.
 
 Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost:8000.
+
+## Scenarii adăugate pe 31.12.2026 (fără modificări în baza de date)
+- **Zile prea încărcate** (Generare și fereastra de mutare): avertismente, nu blochează. Limitele sunt în `sali.js`, constanta `LIMITE`.
+- **Șablon de disponibilitate** (profesor): zilele și orele alese rămân libere, restul devine roșu.
+- **Listă pe zile**, începând cu ziua de azi: mereu pe telefon, la cerere pe calculator.
+- **Programul zilei** (administrator): orele dintr-o dată, pe intervale și săli, cu ecran complet și printare.
+- **O sală nu poate fi folosită** (Săli și încărcare): orele afectate și sălile potrivite libere. Nu schimbă orarul.

@@ -24,3 +24,38 @@ export function incarcareCadre(rezultat, date) {
     return { cadru: c, zile, total: zile.reduce((a, b) => a + b, 0) };
   }).sort((a, b) => a.cadru.nume.localeCompare(b.cadru.nume, "ro"));
 }
+
+// ---------------------------------------------------------------- zile prea încărcate (doar avertismente, nu blochează nimic)
+export const LIMITE = { la_rand: 5, ore_studenti: 10, ore_cadre: 8 }; // intervale legate; ore pe zi peste care apare avertismentul
+// Întoarce [{ cine, zi, ore, la_rand, saptamani }]; facultativele nu se pun la socoteala semigrupei.
+export function zileIncarcate(rezultat, date) {
+  const out = [];
+  const verifica = (cine, l, maxOre) => {
+    for (let zi = 1; zi <= 5; zi++) {
+      const masoara = (sapt) => {
+        const ocupat = new Set(l.filter((r) => r.zi === zi && (r.saptamani === "toate" || r.saptamani === sapt)).map((r) => r.slot));
+        let rand = 0, max = 0;
+        for (let s = 1; s <= 6; s++) { rand = ocupat.has(s) ? rand + 1 : 0; max = Math.max(max, rand); }
+        return { ore: ocupat.size * 2, la_rand: max, rau: ocupat.size * 2 > maxOre || max >= LIMITE.la_rand };
+      };
+      const i = masoara("impare"), p = masoara("pare"), x = i.rau && (!p.rau || i.ore >= p.ore) ? i : p;
+      if (x.rau) out.push({ cine, zi, ore: x.ore, la_rand: x.la_rand, saptamani: i.rau && p.rau ? "toate" : i.rau ? "impare" : "pare" });
+    }
+  };
+  const R = rezultat.filter((r) => r.zi);
+  for (const s of date.semigrupe) verifica(`Semigrupa ${s.cod}`, R.filter((r) => !r.facultativ && r.semigrupe.includes(s.id)), LIMITE.ore_studenti);
+  for (const c of date.cadre_didactice) verifica(`${c.grad} ${c.prenume} ${c.nume}`, R.filter((r) => r.cadru_id === c.id), LIMITE.ore_cadre);
+  return out;
+}
+
+// ---------------------------------------------------------------- o sală care nu poate fi folosită într-o zi
+// Pentru fiecare activitate din sală: sălile potrivite (tip, locuri, dotări) și libere atunci. saptamani: "impare" | "pare" | "toate" (nu se știe).
+export function saliInlocuitoare(rezultat, date, sala, zi, saptamani) {
+  const seTine = (r) => saptamani === "toate" || r.saptamani === "toate" || r.saptamani === saptamani;
+  return rezultat.filter((r) => r.zi === zi && r.sala === sala && seTine(r)).sort((a, b) => a.slot - b.slot).map((r) => {
+    const a = date.activitati.find((x) => x.id === r.activitate_id), dotari = lista(a.dotari_necesare);
+    const libere = saliLibere(rezultat, date, { interval_id: r.interval_id, saptamani: saptamani === "toate" ? r.saptamani : saptamani, locuri: a.nr_studenti, tip: a.tip_sala })
+      .filter((s) => s.cod !== sala && dotari.every((d) => lista(s.dotari).includes(d)));
+    return { r, libere };
+  });
+}

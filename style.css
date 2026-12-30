@@ -52,15 +52,16 @@ button:disabled{opacity:.5;cursor:default}
 .legenda{font-size:13px;color:var(--muted);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;margin-inline-start:4px;border:1px solid currentColor}
 .tag.nou{color:var(--nou)}.tag.mut{color:var(--mut)}.tag.sala{color:var(--sala)}.tag.par{color:var(--muted)}
-@media screen and (max-width:760px){
-  .week{grid-template-columns:minmax(0,1fr)}
-  .week .t,.week .h.blank{display:none}
-  .week .h{text-align:start;border-top:2px solid var(--line)}
-  .slot{border-left:0;min-height:0;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
-  .slot .tm{display:block;width:52px;flex:none;font-size:12px;color:var(--muted);padding-top:4px}
-  .slot .act,.slot .dia{flex:1 1 200px}
-  .slot.gol{display:none}.edit .slot.gol{display:flex}
-}
+/* lista pe zile: pe telefon mereu, pe ecran mare la cerere (clasa o pune app.js) */
+.week.lista{grid-template-columns:minmax(0,1fr)}
+.lista .t,.lista .h.blank{display:none}
+.lista .h{text-align:start!important;border-top:2px solid var(--line)}
+.lista .slot{border-left:0;min-height:0;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
+.lista .slot .tm{display:block;width:52px;flex:none;font-size:12px;color:var(--muted);padding-top:4px}
+.lista .slot .act,.lista .slot .dia{flex:1 1 200px}
+.lista .slot.gol{display:none}.lista.edit .slot.gol{display:flex}
+.week .h.azi{color:var(--cob-ink);box-shadow:inset 0 -3px 0 var(--cob-ink)}.week .h.azi::after{content:" · azi"}
+@media screen and (max-width:760px){#u-mod{display:none}}
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:16px 0}
 .stat{background:var(--pale);border-radius:10px;padding:14px}
@@ -153,6 +154,11 @@ dialog.mutare::backdrop{background:#0008}
 @media screen{.s-impare .dia .jos>*,.s-pare .dia .sus>*{opacity:.45}}
 dialog.link{width:min(420px,calc(100vw - 24px))}dialog.link img{display:block;margin:12px auto;width:240px;height:240px;image-rendering:pixelated}dialog.link input{width:100%;margin-bottom:12px}
 .buton{display:inline-flex;align-items:center;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:0 14px;color:var(--ink);text-decoration:none;font-weight:500}
+.alerte{padding-left:20px;font-size:14px}.alerte li{margin:4px 0}
+.sablon{background:var(--pale);border-radius:8px;padding:10px 14px;margin:14px 0}.sablon .row{margin-top:10px}.bifa{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-right:8px}.bifa input{min-height:0;width:20px;height:20px}
+.z-sus,#z-ecran{margin-bottom:18px}#a-tab,#a-gol{margin-top:14px}
+.z-int{margin-top:20px}.z-int h3{margin-bottom:6px}.z-int.acum h3{color:var(--cob-ink)}.z-int.acum table{outline:2px solid var(--cob-ink);outline-offset:2px}.z-int table{table-layout:fixed}.z-int th:first-child{width:12%}.z-int th:nth-child(2){width:42%}
+#z-ecran:fullscreen{background:var(--bg);overflow:auto;padding:28px 40px;font-size:20px}#z-ecran:fullscreen table{font-size:20px}#z-ecran:fullscreen h2{font-size:34px}#z-ecran:fullscreen h3{font-size:24px}#z-ecran:fullscreen .trecut{display:none}
 .sect{margin-top:36px}#s-locuri{width:120px}
 dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:flex;flex-direction:column;gap:6px;align-items:stretch}dialog.parola label{font-size:14px;font-weight:500;margin-top:6px}
 .unelte{margin-top:12px}.doar-print{display:none}
@@ -161,7 +167,7 @@ dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:fle
 @media print{
   :root,:root[data-theme]{color-scheme:light}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .bar,.demo,.tabs,.sapt,.filtre,.ciorna,.unelte,.pal,#vz button,#vz>h2,#vz>p.muted,#vz>.note,#vz>p.ok{display:none!important}
+  .bar,.demo,.tabs,.z-sus,.sapt,.filtre,.ciorna,.unelte,.pal,#vz button,#vz>h2,#vz>p.muted,#vz>.note,#vz>p.ok{display:none!important}
   .doar-print{display:block;font-size:14px;margin:0 0 6px}
   main,.wrap{padding:0;max-width:none;margin:0}
   .week{margin:0;border-radius:0;overflow:visible;grid-template-columns:44px repeat(5,minmax(0,1fr))}
