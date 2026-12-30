@@ -49,24 +49,35 @@ export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
 
 // Termenul pentru preferințe: { termen, deschis, trimise }. null = scriptul 06 nu a fost încă rulat în bază; totul merge ca fără termen.
 export async function starePreferinte() {
-  const { data, error } = await sb.rpc("stare_preferinte");
+  return apelOptional("stare_preferinte");
+}
+// null dacă funcția nu există încă în bază (scriptul ei nu a fost rulat)
+async function apelOptional(functie, argumente) {
+  const { data, error } = await sb.rpc(functie, argumente);
   if (!error) return data;
   if (error.code === "PGRST202" || error.code === "42883") return null;
   throw new Error(mesaj(error));
 }
+
+// ---------------------------------------------------------------- datele semestrului și linkul public (scriptul 08)
+export const seteazaSemestrul = (s) => apel("seteaza_semestrul", { p_inceput: s.inceput, p_saptamani: s.saptamani, p_vacanta_de_la: s.vacanta_de_la, p_vacanta_pana_la: s.vacanta_pana_la });
+export const seteazaLinkPublic = (pornit) => apel("seteaza_link_public", { p_pornit: pornit });
+// orarul publicat al unei grupe sau semigrupe, fără cont; null = linkurile sunt oprite sau codul nu există
+export const orarPublic = (cod) => apelOptional("orar_public", { p_cod: cod });
+
 // iso sau null (fără termen); doar administratorul
 export async function seteazaTermen(iso) { return apel("seteaza_termen_preferinte", { p_termen: iso }); }
 
 // Tot ce are voie să vadă utilizatorul curent. Întoarce { cont, date, orar, prefActualizate, termen }.
 export async function incarca() {
-  const [r, termen] = await Promise.all([apel("incarca_date"), starePreferinte()]);
+  const [r, termen, semestru] = await Promise.all([apel("incarca_date"), starePreferinte(), apelOptional("setari_semestru")]);
   const prefActualizate = {};
   for (const p of r.date.preferinte_cadre) {
     if (p.actualizat_la && !(prefActualizate[p.cadru_id]?.iso >= p.actualizat_la))
       prefActualizate[p.cadru_id] = { iso: p.actualizat_la, la: new Date(p.actualizat_la).toLocaleString("ro-RO") };
   }
   for (const [id, iso] of Object.entries(termen?.trimise || {})) prefActualizate[id] = { iso, la: new Date(iso).toLocaleString("ro-RO") };
-  return { ...r, prefActualizate, termen };
+  return { ...r, prefActualizate, termen, semestru };
 }
 
 // înlocuiește tot calendarul profesorului conectat; întoarce data salvării

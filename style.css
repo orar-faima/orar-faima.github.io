@@ -149,6 +149,10 @@ dialog.mutare::backdrop{background:#0008}
 
 .termen .row{margin-top:10px;align-items:end}.lipsa{color:var(--mut)}
 @media screen and (max-width:760px){.who{gap:8px}.who .who{display:contents}.who button{font-size:14px;padding:0 10px}}
+.public>h2{margin-top:24px}.sapt{display:inline-block;background:var(--pale);border-radius:8px;padding:6px 12px;margin:12px 0 0;font-size:15px}.sapt-lista{font-size:14px;list-style:none;padding:0}summary{cursor:pointer}
+@media screen{.s-impare .dia .jos>*,.s-pare .dia .sus>*{opacity:.45}}
+dialog.link{width:min(420px,calc(100vw - 24px))}dialog.link img{display:block;margin:12px auto;width:240px;height:240px;image-rendering:pixelated}dialog.link input{width:100%;margin-bottom:12px}
+.buton{display:inline-flex;align-items:center;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:0 14px;color:var(--ink);text-decoration:none;font-weight:500}
 .sect{margin-top:36px}#s-locuri{width:120px}
 dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:flex;flex-direction:column;gap:6px;align-items:stretch}dialog.parola label{font-size:14px;font-weight:500;margin-top:6px}
 .unelte{margin-top:12px}.doar-print{display:none}
@@ -157,7 +161,7 @@ dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:fle
 @media print{
   :root,:root[data-theme]{color-scheme:light}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .bar,.demo,.tabs,.filtre,.ciorna,.unelte,.pal,#vz button,#vz>h2,#vz>p.muted,#vz>.note,#vz>p.ok{display:none!important}
+  .bar,.demo,.tabs,.sapt,.filtre,.ciorna,.unelte,.pal,#vz button,#vz>h2,#vz>p.muted,#vz>.note,#vz>p.ok{display:none!important}
   .doar-print{display:block;font-size:14px;margin:0 0 6px}
   main,.wrap{padding:0;max-width:none;margin:0}
   .week{margin:0;border-radius:0;overflow:visible;grid-template-columns:44px repeat(5,minmax(0,1fr))}

@@ -1,6 +1,8 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola } from "./date.js";
+import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, seteazaLinkPublic, orarPublic } from "./date.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
+import { saptamanaCurenta, saptamani, descarcaIcs } from "./calendar.js";
+import { ADRESA_PUBLICA } from "./config.js";
 import { saliLibere, incarcareSali, incarcareCadre, dotariPosibile } from "./sali.js";
 import { locuri, muta, esteBisaptamanala } from "./mutare.js";
 
@@ -11,7 +13,7 @@ const CUL = { verde: "Prefer", portocaliu: "Mai degrabă nu", rosu: "Indisponibi
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (id) => document.getElementById(id);
 
-let D, ORAR, PREF_LA, TERMEN = null, user = null, tab = null;
+let D, ORAR, PREF_LA, TERMEN = null, SEM = null, user = null, tab = null;
 const ix = {};
 
 // Datele se citesc abia după autentificare: baza trimite fiecăruia doar ce are voie să vadă.
@@ -22,7 +24,7 @@ async function porneste() {
     await iesire();
     return login("Contul nu este înregistrat în aplicația de orar. Scrieți administratorului.");
   }
-  D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen;
+  D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; SEM = r.semestru;
   ORAR = r.orar;
   const c = r.cont;
   indexeaza();
@@ -34,7 +36,7 @@ async function porneste() {
 }
 async function iesi() {
   await iesire();
-  D = ORAR = TERMEN = user = tab = ultim = vazut = ciorna = null; pasi = []; refa = [];
+  D = ORAR = TERMEN = SEM = user = tab = ultim = vazut = ciorna = null; pasi = []; refa = [];
   login();
 }
 
@@ -58,16 +60,16 @@ function deseneaza() {
   who.innerHTML = `<span>${esc(nume)}</span><button id="parola">Schimbă parola</button><button id="iesire">Ieșire</button>`;
   $("parola").onclick = fereastraParola;
   $("iesire").onclick = iesi;
-  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"], ["sali", "Săli și încărcare"], ["ist", "Istoric"]]
+  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"], ["sali", "Săli și încărcare"], ["ist", "Istoric"], ["set", "Setări"]]
     : user.rol === "profesor" ? [["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"]] : [["orarmeu", "Orarul meu"]];
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   $("app").innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}</div><section id="vz"></section>`;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; deseneaza(); }));
-  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "gen" && tab !== "pref" && tab !== "mypref") {
+  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "gen" && tab !== "set" && tab !== "pref" && tab !== "mypref") {
     $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
     return;
   }
-  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, sali: vSali, ist: vIstoric, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
+  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, sali: vSali, ist: vIstoric, set: vSetari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
 }
 
 // ------------------------------------------------------------------ tema: întâi cea a dispozitivului, apoi ce alege utilizatorul
@@ -208,7 +210,7 @@ function grila(lista, ce = { formatie: true, cadru: true, stare: false }) {
   for (const r of lista) if (r.zi) (pe.get(r.interval_id) || pe.set(r.interval_id, []).get(r.interval_id)).push(r);
   for (const [t, l] of pe) pe.set(t, casete(l.sort((a, b) => a.formatie.localeCompare(b.formatie))));
   const { cls, n } = pentruHartie(pe, ce);
-  let h = `<div class="week ${cls}"><div class="h blank"></div>`;
+  let h = `<div class="week ${cls}${clasaSapt()}"><div class="h blank"></div>`;
   // pe ecran lat: coloane = zile; pe telefon: CSS pune zilele una sub alta
   const cel = (z, s) => {
     const l = pe.get(z * 6 + s + 1) || [];
@@ -260,7 +262,7 @@ new MutationObserver(() => { aranjeaza(); eticheteaza(); potriveste(); }).observ
 
 // ------------------------------------------------------------------ Excel și printare
 // despre = ce conține orarul („seria IEI1”); complet = și butonul cu toate foile (administrator)
-const unelte = (complet = false) => `<div class="row unelte"><button id="u-print">Printează</button><button id="u-xls">Descarcă Excel</button>${complet ? `<button id="u-tot">Excel complet</button>` : ""}<span id="u-st" class="muted" role="status"></span></div>`;
+const unelte = (complet = false, link = false) => `<div class="row unelte"><button id="u-print">Printează</button><button id="u-xls">Descarcă Excel</button>${complet ? `<button id="u-tot">Excel complet</button>` : ""}${SEM?.inceput && user?.rol !== "admin" ? `<button id="u-ics">Adaugă în calendar</button>` : ""}${link ? `<button id="u-link">Link și QR</button>` : ""}<span id="u-st" class="muted" role="status"></span></div>`;
 const titluPrint = (despre) => `<div class="doar-print"><b>${esc(titluOrar(despre))}</b></div>`;
 function leagaUnelte(lista, ce, despre, nume, complet = null) {
   $("u-print").onclick = () => {
@@ -274,6 +276,83 @@ function leagaUnelte(lista, ce, despre, nume, complet = null) {
   }; };
   descarca("u-xls", () => excelVedere(lista, ce, despre, nume));
   if (complet) descarca("u-tot", complet);
+  if ($("u-ics")) $("u-ics").onclick = () => { descarcaIcs(lista, SEM, nume.replaceAll("_", " ")); $("u-st").textContent = "Fișierul a fost descărcat. Deschideți-l ca să adăugați orele în calendar."; };
+}
+
+// ------------------------------------------------------------------ săptămâna curentă
+function saptamanaHtml() {
+  const w = saptamanaCurenta(SEM);
+  if (!w) return "";
+  const t = w.fel === "curs" ? `Săptămâna ${w.nr}, <b>${w.paritate === "impare" ? "impară" : "pară"}</b>` : w.fel === "vacanta" ? "Săptămână de vacanță"
+    : w.fel === "inainte" ? `Semestrul începe luni, ${new Date(SEM.inceput + "T12:00").toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}` : "Semestrul s-a încheiat";
+  return `<p class="sapt" id="sapt">${t}</p>`;
+}
+// clasa care estompează jumătatea casetei care nu se ține săptămâna aceasta
+const clasaSapt = () => { const w = saptamanaCurenta(SEM); return w?.fel === "curs" ? ` s-${w.paritate}` : ""; };
+
+// ------------------------------------------------------------------ linkul public și codul QR al unei grupe
+const linkGrupa = (cod) => `${ADRESA_PUBLICA}?grupa=${encodeURIComponent(cod)}`;
+async function fereastraLink(cod) {
+  const { default: qrcode } = await import("./lib/qrcode.js");
+  const q = qrcode(0, "M"), url = linkGrupa(cod); q.addData(url); q.make();
+  const dlg = document.createElement("dialog");
+  dlg.className = "mutare link"; dlg.setAttribute("aria-labelledby", "lk-titlu");
+  dlg.innerHTML = `<h2 id="lk-titlu">Orarul ${esc(cod)}</h2><p class="muted">Oricine are linkul vede orarul publicat, fără cont. Nu conține date despre studenți.</p>
+    <img id="lk-qr" alt="Cod QR pentru orarul ${esc(cod)}" src="${q.createDataURL(8, 32)}">
+    <input id="lk-url" readonly aria-label="Link" value="${esc(url)}">
+    <div class="row"><button class="pri" id="lk-copy">Copiază linkul</button><a class="buton" id="lk-img" download="QR_${esc(cod)}.gif" href="${q.createDataURL(16, 64)}">Descarcă QR</a><button id="lk-x">Închide</button></div><p class="muted" id="lk-st" role="status"></p>`;
+  document.body.append(dlg);
+  dlg.onclose = () => { dlg.remove(); $("u-link")?.focus(); };
+  $("lk-x").onclick = () => dlg.close();
+  $("lk-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(url); $("lk-st").textContent = "Link copiat."; } catch { $("lk-url").select(); $("lk-st").textContent = "Apăsați Cmd+C sau Ctrl+C ca să copiați."; }
+  };
+  dlg.showModal();
+}
+// pagina deschisă din link (?grupa=...), fără autentificare
+async function paginaPublica(cod) {
+  $("who").innerHTML = `<button id="intra">Intră în cont</button>`;
+  $("intra").onclick = () => { location.href = location.pathname; };
+  $("app").innerHTML = `<p class="muted">Se încarcă orarul…</p>`;
+  let o;
+  try { o = await orarPublic(cod); } catch (err) { $("app").innerHTML = `<h2>Orarul nu s-a putut încărca</h2><p class="muted">${esc(err.message)}</p>`; return; }
+  if (!o) { $("app").innerHTML = `<h2>Orarul nu este disponibil</h2><p class="muted">Linkul este greșit sau orarele publice sunt oprite. Dacă aveți cont, intrați ca să vă vedeți orarul.</p>`; return; }
+  SEM = o.semestru; document.title = `Orar ${o.cod}`;
+  const ce = { formatie: true, cadru: true }, despre = `${o.fel === "grupa" ? "grupa" : "semigrupa"} ${o.cod}`, l = o.rezultat;
+  $("app").innerHTML = `<section id="vz" class="public"><h2>Orarul pentru ${esc(despre)}</h2>${saptamanaHtml()}
+    ${l.length ? unelte() + titluPrint(despre) + grila(l, ce) : `<div class="note">Nu există încă ore publicate.</div>`}
+    <p class="muted">Apar toate opționalele seriei; mergeți doar la cel ales. Disciplinele facultative se văd numai din cont.${o.fel === "grupa" ? " Pentru exportul în calendar, folosiți linkul semigrupei." : ""}</p></section>`;
+  if (o.fel === "grupa") $("u-ics")?.remove(); // ar amesteca orele ambelor semigrupe
+  if (l.length) leagaUnelte(l, ce, despre, o.cod);
+}
+
+// ------------------------------------------------------------------ admin: setări
+function vSetari(mesaj = "") {
+  if (!SEM) { $("vz").innerHTML = `<h2>Setări</h2><div class="note">Pagina devine activă după ce rulați în Supabase scriptul 08_semestru_si_link_public.sql.</div>`; return; }
+  const camp = (id, et, val, tip = "date", plus = "") => `<label class="filtru"><span>${et}</span><input type="${tip}" id="${id}" value="${val ?? ""}" ${plus}></label>`;
+  const data = (t) => new Date(t).toLocaleDateString("ro-RO", { day: "numeric", month: "long", timeZone: "UTC" });
+  const l = SEM.inceput ? saptamani(SEM) : [];
+  $("vz").innerHTML = `<h2>Setări</h2>
+    <h3 class="sect">Semestrul</h3><p class="muted">Din aceste date se află dacă săptămâna este pară sau impară și se face exportul în calendar. Prima săptămână este impară. O săptămână întreagă de vacanță nu se numără.</p>
+    <div class="row filtre">${camp("e-inceput", "Prima zi (luni)", SEM.inceput)}${camp("e-nr", "Săptămâni de curs", SEM.saptamani, "number", 'min="1" max="30"')}${camp("e-v1", "Vacanță, prima zi", SEM.vacanta_de_la)}${camp("e-v2", "Vacanță, ultima zi", SEM.vacanta_pana_la)}
+      <button class="pri" id="e-save">Salvează semestrul</button></div><p id="e-st" class="muted" role="status">${esc(mesaj)}</p>
+    ${l.length ? `<details><summary>Vezi săptămânile</summary><ol class="sapt-lista">${l.map((w) => `<li>${data(w.luni)} – ${data(w.luni + 4 * 86400000)}: ${w.nr ? `săptămâna ${w.nr}, ${w.paritate === "impare" ? "impară" : "pară"}` : "vacanță"}</li>`).join("")}</ol></details>` : ""}
+    <h3 class="sect">Linkuri publice pe grupă</h3><p class="muted">Când sunt pornite, oricine are linkul unei grupe îi vede orarul publicat, cu disciplinele, sălile și numele cadrelor, fără cont. Nu se văd studenți, preferințe sau motivele modificărilor.</p>
+    <div class="note"><b id="e-stare">${SEM.link_public ? "Pornite." : "Oprite."}</b> ${SEM.link_public ? "Găsiți linkul și codul QR în Orar, după ce alegeți o grupă sau o semigrupă." : "Linkurile nu arată nimic."}
+      <div class="row"><button id="e-link"${SEM.link_public ? "" : ' class="pri"'}>${SEM.link_public ? "Oprește linkurile" : "Pornește linkurile"}</button><span id="e-st2" class="muted" role="status"></span></div></div>`;
+  const pune = async (f, st, text) => {
+    const b = [$("e-save"), $("e-link")]; b.forEach((x) => (x.disabled = true)); $(st).textContent = "Se salvează…";
+    try { const nou = await f(); if (!user) return; SEM = nou; if (tab === "set") vSetari(text); }
+    catch (err) { b.forEach((x) => (x.disabled = false)); if ($(st)) $(st).textContent = "Nu s-a salvat: " + err.message; }
+  };
+  $("e-save").onclick = () => {
+    const [i, v1, v2] = ["e-inceput", "e-v1", "e-v2"].map((k) => $(k).value || null), nr = +$("e-nr").value;
+    const gresit = i && new Date(i + "T12:00").getDay() !== 1 ? "Prima zi trebuie să fie o zi de luni." : !(nr >= 1 && nr <= 30) ? "Scrieți între 1 și 30 de săptămâni."
+      : !v1 !== !v2 || (v1 && v1 > v2) ? "Vacanța are nevoie de prima și ultima zi, în ordine." : "";
+    if (gresit) { $("e-st").textContent = gresit; return; }
+    pune(() => seteazaSemestrul({ inceput: i, saptamani: nr, vacanta_de_la: v1, vacanta_pana_la: v2 }), "e-st", "Semestrul a fost salvat.");
+  };
+  $("e-link").onclick = () => pune(() => seteazaLinkPublic(!SEM.link_public), "e-st2", "");
 }
 
 // ------------------------------------------------------------------ admin: orar
@@ -312,6 +391,7 @@ function vAdminOrar() {
   }
   const cod = (l, id, k = "cod") => l.find((x) => String(x.id) === String(id))?.[k];
   const cadruAles = f.cadru && ix.cadru.get(+f.cadru), materie = f.disciplina && R.find((r) => r.disciplina_cod === f.disciplina)?.disciplina;
+  const codLink = SEM?.link_public && !vazut && !ultim && f.fel === "formatie" && (f.semigrupa ? cod(D.semigrupe, f.semigrupa) : f.grupa && cod(D.grupe, f.grupa));
   const starea = vazut ? ", versiune arhivată" : ultim ? ", ciornă nepublicată" : "";
   const [despre, nume] = f.fel === "formatie" ? (f.semigrupa ? ["semigrupa " + cod(D.semigrupe, f.semigrupa), cod(D.semigrupe, f.semigrupa)] : f.grupa ? ["grupa " + cod(D.grupe, f.grupa), cod(D.grupe, f.grupa)]
       : f.serie ? ["seria " + cod(D.serii, f.serie), cod(D.serii, f.serie)] : ["toate seriile", "toate_seriile"])
@@ -321,13 +401,15 @@ function vAdminOrar() {
       <label class="filtru"><span>Arată orarul pe</span><select id="f-fel">${[["formatie", "Serie / grupă / semigrupă"], ["cadru", "Cadru didactic / materie"], ["sala", "Clădire / sală"]].map(([k, v]) => `<option value="${k}"${k === f.fel ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       ${campuri}
     </div>
-    ${lista.length ? unelte(true) + titluPrint(despre + starea) : ""}
+    ${saptamanaHtml()}
+    ${lista.length ? unelte(true, !!codLink) + titluPrint(despre + starea) : ""}
     <p class="muted">${lista.length === R.length ? "Orarul integral: " : ""}${nrAct(lista)} · generat ${esc(O.generat_la)} · etichetele arată ce s-a schimbat față de anul trecut. ${vazut ? "" : "Apăsați pe o activitate ca s-o mutați."}</p>
     ${neplasate.length ? `<div class="note"><b>Neplasate:</b> ${neplasate.map((r) => `<button ${vazut ? "disabled" : `data-act="${r.activitate_id}"`}>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</button>`).join(" ")}</div>` : ""}
     ${lista.length ? grila(lista, { ...ce, stare: true, muta: !seGenereaza && !vazut }) : `<div class="note">Nicio activitate pentru filtrele alese.</div>`}`;
   const la = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target.value); vAdminOrar(); $(id)?.focus(); }; };
   if (vazut) legaVazut(); else legaCiorna(vAdminOrar);
   if (lista.length) leagaUnelte(lista, ce, despre + starea, nume, () => excelComplet(O, D, "orarul complet" + starea));
+  if ($("u-link")) $("u-link").onclick = () => fereastraLink(codLink);
   document.querySelectorAll("#vz [data-act]").forEach((el) => {
     el.onclick = () => fereastraMutare(+el.dataset.act);
     if (el.tagName !== "BUTTON") el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
@@ -485,7 +567,7 @@ function vGenerare() {
     try {
       const r = await incarca(); // preferințele pot fi salvate între timp de pe alte calculatoare
       if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
-      D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; indexeaza();
+      D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; SEM = r.semestru; indexeaza();
     } catch (err) { return gata(err.message); }
     const w = new Worker("worker.js", { type: "module" });
     w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; refa = []; if (tab === "gen") vGenerare(); else if (tab === "orar" && !vazut) vAdminOrar(); };
@@ -748,7 +830,7 @@ function vOrarMeu() {
       const c = ix.cadru.get(user.id), cel = [numeCadru(c), cod && l[0].disciplina].filter(Boolean).join(", ");
       const ore = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
       $("vz").innerHTML = `<h2>Orarul meu</h2>${m.length > 1 ? `<div class="row filtre">${select("m-disciplina", "Materie", "Toate materiile", m, cod)}</div>` : ""}
-        <p class="muted">${nrAct(l)} · ${ore} ore pe săptămână, în medie.</p>${l.length ? unelte() + titluPrint(cel) : ""}${grila(l, { formatie: true, cadru: false })}`;
+        <p class="muted">${nrAct(l)} · ${ore} ore pe săptămână, în medie.</p>${saptamanaHtml()}${l.length ? unelte() + titluPrint(cel) : ""}${grila(l, { formatie: true, cadru: false })}`;
       if (l.length) leagaUnelte(l, { formatie: true, cadru: false }, cel, ["", c.nume, c.prenume, cod].filter(Boolean).join(" "));
       if ($("m-disciplina")) $("m-disciplina").onchange = (e) => { arata(e.target.value); $("m-disciplina").focus(); };
     };
@@ -760,11 +842,13 @@ function vOrarMeu() {
   const extra = D.discipline.filter((d) => ins.has(d.id)), cine = `${s.prenume} ${s.nume}, semigrupa ${ix.sg.get(s.semigrupa_id).cod}`;
   $("vz").innerHTML = `<h2>Orarul meu</h2>
     <p class="muted">Semigrupa ${esc(ix.sg.get(s.semigrupa_id).cod)}${extra.length ? " · " + extra.map((d) => `${esc(d.nume)} (${d.tip === "optionala" ? "opțional" : "facultativ"})`).join(", ") : ""}</p>
-    ${l.length ? unelte() + titluPrint(cine) : ""}${grila(l, { formatie: false, cadru: true })}`;
+    ${saptamanaHtml()}${l.length ? unelte(false, SEM?.link_public) + titluPrint(cine) : ""}${grila(l, { formatie: false, cadru: true })}`;
   if (l.length) leagaUnelte(l, { formatie: false, cadru: true }, cine, `${s.nume} ${s.prenume}`);
+  if ($("u-link")) $("u-link").onclick = () => fereastraLink(ix.sg.get(s.semigrupa_id).cod);
 }
 
 // ------------------------------------------------------------------ pornire
 try {
-  if (await esteConectat()) await porneste(); else login();
+  const cod = new URLSearchParams(location.search).get("grupa");
+  if (cod) await paginaPublica(cod); else if (await esteConectat()) await porneste(); else login();
 } catch (e) { login(e.message); }
