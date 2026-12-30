@@ -1,5 +1,5 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica } from "./date.js";
+import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen } from "./date.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { locuri, muta, esteBisaptamanala } from "./mutare.js";
 
@@ -10,7 +10,7 @@ const CUL = { verde: "Prefer", portocaliu: "Mai degrabă nu", rosu: "Indisponibi
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (id) => document.getElementById(id);
 
-let D, ORAR, PREF_LA, user = null, tab = null;
+let D, ORAR, PREF_LA, TERMEN = null, user = null, tab = null;
 const ix = {};
 
 // Datele se citesc abia după autentificare: baza trimite fiecăruia doar ce are voie să vadă.
@@ -21,7 +21,7 @@ async function porneste() {
     await iesire();
     return login("Contul nu este înregistrat în aplicația de orar. Scrieți administratorului.");
   }
-  D = r.date; PREF_LA = r.prefActualizate;
+  D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen;
   ORAR = r.orar;
   const c = r.cont;
   indexeaza();
@@ -33,7 +33,7 @@ async function porneste() {
 }
 async function iesi() {
   await iesire();
-  D = ORAR = user = tab = ultim = vazut = ciorna = null; pasi = [];
+  D = ORAR = TERMEN = user = tab = ultim = vazut = ciorna = null; pasi = [];
   login();
 }
 
@@ -393,7 +393,10 @@ let ultim = null;
 function statsHtml(s, a) {
   const rand = (k, v, ant, bun) => `<div class="stat ${bun === undefined ? "" : bun ? "bun" : "rau"}"><div class="v">${v}</div><div class="k">${k}</div>${ant !== undefined ? `<div class="d muted">an trecut: ${ant}</div>` : ""}</div>`;
   const pr = s.probleme_obligatorii.length;
+  // activitățile noi nu au cu ce fi comparate
+  const vechi = s.activitati - (s.pe_stare["nouă"] || 0), mutate = (s.pe_stare["mutată (altă zi/oră)"] || 0) + (s.pe_stare["neplasată"] || 0);
   return `<div class="stats">
+    ${rand("au rămas în aceeași zi, la aceeași oră", vechi ? `${Math.floor((1000 * (vechi - mutate)) / vechi) / 10}%`.replace(".", ",") : "–")}
     ${rand("activități plasate", `${s.plasate}/${s.activitati}`, `${a.plasate}/${a.activitati}`, s.plasate === s.activitati)}
     ${rand("reguli obligatorii încălcate", pr, a.probleme_obligatorii.length, pr === 0)}
     ${rand("ferestre la studenți", s.ferestre_semigrupe, a.ferestre_semigrupe, s.ferestre_semigrupe <= a.ferestre_semigrupe)}
@@ -423,7 +426,7 @@ function vGenerare() {
     try {
       const r = await incarca(); // preferințele pot fi salvate între timp de pe alte calculatoare
       if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
-      D = r.date; PREF_LA = r.prefActualizate; indexeaza();
+      D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; indexeaza();
     } catch (err) { return gata(err.message); }
     const w = new Worker("worker.js", { type: "module" });
     w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; if (tab === "gen") vGenerare(); else if (tab === "orar" && !vazut) vAdminOrar(); };
@@ -525,19 +528,53 @@ function comparatie(vechi, v) {
 }
 
 // ------------------------------------------------------------------ admin: preferințe
-function vPrefAdmin() {
+const termenText = (iso) => new Date(iso).toLocaleString("ro-RO", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// valoarea pentru <input type="datetime-local">, în ora calculatorului
+const pentruCamp = (iso) => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+let doarLipsa = false;
+function termenHtml() {
+  if (!TERMEN) return `<div class="note">Termenul-limită nu este încă activ: rulați în Supabase scriptul 06_termen_preferinte.sql.</div>`;
+  const stare = !TERMEN.termen ? "Calendarul este deschis, fără termen." : TERMEN.deschis
+    ? `<b>Deschis</b> până ${esc(termenText(TERMEN.termen))}.` : `<b>Închis</b> din ${esc(termenText(TERMEN.termen))}. Profesorii își văd preferințele, dar nu le mai pot schimba.`;
+  return `<div class="note termen"><div id="t-stare">${stare}</div>
+    <div class="row"><label class="filtru"><span>Termen-limită pentru profesori</span><input type="datetime-local" id="t-data" value="${TERMEN.termen ? pentruCamp(TERMEN.termen) : ""}"></label>
+      <button class="pri" id="t-save">Salvează termenul</button>${TERMEN.termen ? `<button id="t-fara">Fără termen</button>` : ""}<span id="t-st" class="muted" role="status"></span></div></div>`;
+}
+function vPrefAdmin(mesaj = "") {
   const cnt = (id, c) => D.preferinte_cadre.filter((p) => p.cadru_id === id && p.culoare === c).length;
   const cadre = [...D.cadre_didactice].sort((a, b) => a.nume.localeCompare(b.nume, "ro"));
+  const are = new Set(D.preferinte_cadre.map((p) => p.cadru_id)), lipsa = cadre.filter((c) => !PREF_LA[c.id] && !are.has(c.id));
+  if (!lipsa.length) doarLipsa = false;
   $("vz").innerHTML = `<h2>Preferințele cadrelor didactice</h2>
+    ${termenHtml()}
     <p class="muted">Câte intervale a colorat fiecare. Roșu = indisponibil (generatorul nu pune ore acolo).</p>
+    <div class="row"><span><b>${cadre.length - lipsa.length} din ${cadre.length}</b> au completat.</span>${lipsa.length ? `<button id="p-lipsa" aria-pressed="${doarLipsa}">${doarLipsa ? "Arată toate cadrele" : `Arată doar cine n-a completat (${lipsa.length})`}</button>` : ""}</div>
     <div class="scroll"><table class="stack"><thead><tr><th>Cadru didactic</th><th>Verde</th><th>Portocaliu</th><th>Roșu</th><th>Actualizat</th><th></th></tr></thead><tbody>
-    ${cadre.map((c) => `<tr><td>${esc(numeCadru(c))}</td><td>${cnt(c.id, "verde")}</td><td>${cnt(c.id, "portocaliu")}</td><td>${cnt(c.id, "rosu")}</td><td>${esc(PREF_LA[c.id]?.la || "date inițiale")}</td>
+    ${(doarLipsa ? lipsa : cadre).map((c) => `<tr><td>${esc(numeCadru(c))}</td><td>${cnt(c.id, "verde")}</td><td>${cnt(c.id, "portocaliu")}</td><td>${cnt(c.id, "rosu")}</td><td>${PREF_LA[c.id] ? esc(PREF_LA[c.id].la) : are.has(c.id) ? "date inițiale" : `<b class="lipsa">n-a completat</b>`}</td>
       <td><button data-vezi="${c.id}">Vezi calendarul</button></td></tr>`).join("")}</tbody></table></div><div id="p-cal"></div>`;
   document.querySelectorAll("[data-vezi]").forEach((b) => (b.onclick = () => {
     const c = ix.cadru.get(+b.dataset.vezi);
     $("p-cal").innerHTML = `<h3 style="margin-top:24px">${esc(numeCadru(c))}</h3>${calendarPref(c.id, false)}`;
     $("p-cal").scrollIntoView({ behavior: "smooth" });
   }));
+  if ($("p-lipsa")) $("p-lipsa").onclick = () => { doarLipsa = !doarLipsa; vPrefAdmin(); $("p-lipsa").focus(); };
+  if (!TERMEN) return;
+  $("t-st").textContent = mesaj;
+  const pune = async (iso, text) => {
+    const butoane = [$("t-save"), $("t-fara")].filter(Boolean); butoane.forEach((b) => (b.disabled = true)); $("t-st").textContent = "Se salvează…";
+    try {
+      const nou = await seteazaTermen(iso);
+      if (!user) return;
+      TERMEN = nou;
+      if (tab === "pref") vPrefAdmin(text);
+    } catch (err) { butoane.forEach((b) => (b.disabled = false)); if ($("t-st")) $("t-st").textContent = "Nu s-a salvat: " + err.message; }
+  };
+  $("t-save").onclick = () => {
+    const v = $("t-data").value;
+    if (!v) { $("t-st").textContent = "Alegeți data și ora."; $("t-data").focus(); return; }
+    pune(new Date(v).toISOString(), "Termen salvat.");
+  };
+  if ($("t-fara")) $("t-fara").onclick = () => pune(null, "Termenul a fost scos.");
 }
 
 // ------------------------------------------------------------------ profesor: preferințe
@@ -558,12 +595,21 @@ function vPrefProf() {
   if (!ciorna || ciorna.id !== user.id) ciorna = { id: user.id, m: prefDe(user.id), mod: false,
     obs: Object.fromEntries(D.preferinte_cadre.filter((p) => p.cadru_id === user.id).map((p) => [p.interval_id, p])) };
   const n = (c) => Object.values(ciorna.m).filter((x) => x === c).length;
+  const numar = `${n("verde")} verzi · ${n("portocaliu")} portocalii · ${n("rosu")} roșii.`;
+  if (TERMEN && !TERMEN.deschis) {
+    $("vz").innerHTML = `<h2>Preferințele dumneavoastră</h2>
+      <div class="note" role="status"><b>Termenul a trecut</b> (${esc(termenText(TERMEN.termen))}). Vă puteți vedea preferințele, dar nu le mai puteți schimba. Dacă a apărut ceva important, scrieți administratorului orarului.</div>
+      ${calendarPref(user.id, false, prefDe(user.id))}
+      <p class="muted">${numar} ${PREF_LA[user.id] ? "Ultima salvare: " + esc(PREF_LA[user.id].la) : "Nu ați salvat nimic din aplicație."}</p>`;
+    return;
+  }
   $("vz").innerHTML = `<h2>Când vă convine să predați?</h2>
+    ${TERMEN?.termen ? `<div class="note"><b>Termen-limită:</b> ${esc(termenText(TERMEN.termen))}. După aceea calendarul se blochează.</div>` : ""}
     <p class="muted">Alegeți o culoare, apoi apăsați pe intervale (sau trageți peste ele). Intervalele necolorate sunt neutre.</p>
     <div class="pal" role="group" aria-label="Culoare">${[["verde", "Prefer"], ["portocaliu", "Mai degrabă nu"], ["rosu", "Indisponibil"], ["", "Neutru (șterge)"]].map(([k, v]) =>
       `<button data-p="${k}" aria-pressed="${pensula === k}"><span class="sw ${k}"></span>${v}</button>`).join("")}</div>
     ${calendarPref(user.id, true, ciorna.m)}
-    <div class="note">${n("verde")} verzi · ${n("portocaliu")} portocalii · ${n("rosu")} roșii.
+    <div class="note">${numar}
       Roșu înseamnă că nu puteți deloc (de exemplu, predați la altă instituție); folosiți-l doar unde chiar e nevoie, ca orarul să poată fi construit.</div>
     <div class="row"><button class="pri" id="p-save" ${ciorna.mod ? "" : "disabled"}>Salvează preferințele</button>
       <button id="p-undo" ${ciorna.mod ? "" : "disabled"}>Renunță la modificări</button><span id="p-st" class="muted" role="status">${PREF_LA[user.id] ? "Ultima salvare: " + esc(PREF_LA[user.id].la) : ""}</span></div>`;
@@ -597,6 +643,9 @@ function vPrefProf() {
       vPrefProf();
       $("p-st").textContent = "Salvat. Administratorul le va folosi la următoarea generare.";
     } catch (err) {
+      const t = await starePreferinte().catch(() => null); // termenul a trecut cât timp pagina era deschisă?
+      if (!user) return;
+      if (t && !t.deschis) { TERMEN = t; ciorna = null; if (tab === "mypref") vPrefProf(); return; }
       if (!$("p-save")) return;
       $("p-save").disabled = $("p-undo").disabled = false;
       $("p-st").textContent = "Nu s-a salvat: " + err.message;

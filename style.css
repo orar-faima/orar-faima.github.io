@@ -147,6 +147,7 @@ dialog.mutare::backdrop{background:#0008}
 @media screen and (max-width:760px){.mt .slot{flex-wrap:nowrap;min-height:0}.mt-jos{bottom:-14px;margin-bottom:-14px;padding-block:8px 14px}}
 #i-comp h3{margin-top:28px}
 
+.termen .row{margin-top:10px;align-items:end}.lipsa{color:var(--mut)}
 .unelte{margin-top:12px}.doar-print{display:none}
 /* pe hârtie: A4 culcat, doar orarul, mereu pe fond alb */
 @page{size:A4 landscape;margin:8mm}

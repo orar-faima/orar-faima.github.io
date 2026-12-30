@@ -35,15 +35,26 @@ export async function autentifica(email, parola) {
 // scope local: ieșirea de aici nu închide sesiunile de pe alte dispozitive
 export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
 
-// Tot ce are voie să vadă utilizatorul curent. Întoarce { cont, date, orar, prefActualizate }.
+// Termenul pentru preferințe: { termen, deschis, trimise }. null = scriptul 06 nu a fost încă rulat în bază; totul merge ca fără termen.
+export async function starePreferinte() {
+  const { data, error } = await sb.rpc("stare_preferinte");
+  if (!error) return data;
+  if (error.code === "PGRST202" || error.code === "42883") return null;
+  throw new Error(mesaj(error));
+}
+// iso sau null (fără termen); doar administratorul
+export async function seteazaTermen(iso) { return apel("seteaza_termen_preferinte", { p_termen: iso }); }
+
+// Tot ce are voie să vadă utilizatorul curent. Întoarce { cont, date, orar, prefActualizate, termen }.
 export async function incarca() {
-  const r = await apel("incarca_date");
+  const [r, termen] = await Promise.all([apel("incarca_date"), starePreferinte()]);
   const prefActualizate = {};
   for (const p of r.date.preferinte_cadre) {
     if (p.actualizat_la && !(prefActualizate[p.cadru_id]?.iso >= p.actualizat_la))
       prefActualizate[p.cadru_id] = { iso: p.actualizat_la, la: new Date(p.actualizat_la).toLocaleString("ro-RO") };
   }
-  return { ...r, prefActualizate };
+  for (const [id, iso] of Object.entries(termen?.trimise || {})) prefActualizate[id] = { iso, la: new Date(iso).toLocaleString("ro-RO") };
+  return { ...r, prefActualizate, termen };
 }
 
 // înlocuiește tot calendarul profesorului conectat; întoarce data salvării
