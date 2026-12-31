@@ -14,6 +14,7 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `sali.js` | sălile libere, gradul de ocupare al sălilor și orele pe zile ale cadrelor |
 | `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
 | `font/` | litera Archivo 6.0.2 (licență OFL, inclusă în dosar) |
+| `cifre.js` | cifrele orarului scrise simplu: procente și comparații cu anul trecut |
 | `lib/exceljs.min.js` | biblioteca ExcelJS 4.4.0 (licență MIT), încărcată doar la prima descărcare |
 | `lib/qrcode.js` | biblioteca qrcode-generator 2.0.4 (licență MIT), pentru codurile QR |
 | `lib/supabase.js` | biblioteca oficială supabase-js 2.121.0 (licență MIT) |
@@ -51,3 +52,4 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - Se deschide prima după autentificare (`vAcasa` în `app.js`) și folosește datele deja citite, fără tabele noi în bază.
 - **Administrator**: ce este de rezolvat (`deRezolvat`), sălile ocupate azi sau în următoarea zi cu ore, cifrele orarului publicat, ultimele modificări din jurnal (după scriptul 12).
 - **Profesor** și **student**: ora care urmează, restul zilei și săptămâna pe scurt; profesorul vede și starea preferințelor.
+- Comparația cu anul trecut se ascunde din comutatorul „Compară cu anul trecut” (Acasă, Generare, Aspect sau Setări); alegerea se ține minte în browser.

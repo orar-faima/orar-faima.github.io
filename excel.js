@@ -1,4 +1,5 @@
 // Fișierele Excel, făcute direct în browser (biblioteca ExcelJS se încarcă doar la prima descărcare).
+import { cifreSimple, procent, STARE } from "./cifre.js";
 import { casete, detalii, triunghiuri } from "./diagonala.js";
 import { AN_UNIVERSITAR, SEMESTRU, DATE_SIMULATE } from "./config.js";
 
@@ -111,21 +112,19 @@ export async function excelVedere(lista, ce, despre, nume) {
 }
 
 // ------------------------------------------------------------------ orarul complet (administrator)
-export async function excelComplet(orar, D, despre) {
-  const X = await biblioteca(), wb = new X.Workbook(), R = orar.rezultat.filter((r) => r.zi), st = orar.statistici, sa = orar.statistici_anterior;
+export async function excelComplet(orar, D, despre, cuAnterior = true) {
+  const X = await biblioteca(), wb = new X.Workbook(), R = orar.rezultat.filter((r) => r.zi), st = orar.statistici;
   const titlu = titluOrar(despre);
   // rezumat
   let ws = wb.addWorksheet("Rezumat");
   ws.getCell(1, 1).value = titlu; ws.getCell(1, 1).font = { bold: true, size: 13 };
-  antet(ws, 3, ["Indicator", "Orarul de anul trecut, cu datele de acum", "Orarul nou"]);
-  for (const [n, f] of [["Activități plasate", (x) => x.plasate], ["Reguli obligatorii încălcate", (x) => x.probleme_obligatorii.length], ["Ferestre la studenți", (x) => x.ferestre_semigrupe],
-    ["Schimbări de clădire într-o zi", (x) => x.schimbari_cladire], ["Zile cu o singură activitate", (x) => x.zile_cu_o_activitate], ["Ore în intervale portocalii", (x) => x.portocalii], ["Ore în intervale verzi", (x) => x.verzi]])
-    ws.addRow([n, sa ? f(sa) : "", f(st)]);
-  ws.addRow([]); ws.addRow(["Față de anul trecut", "Nr. activități"]).font = { bold: true };
-  for (const [k, v] of Object.entries(st.pe_stare)) { const r = ws.addRow([k, v]); if (CUL_STARE[k]) r.getCell(1).fill = plin(CUL_STARE[k]); }
-  ws.addRow([]); ws.addRow([LEGENDA]); ws.addRow(["Culorile de mai sus sunt folosite în foile pe serii. În foaia Profesori, fundalul arată preferința cadrului: verde, portocaliu sau roșu."]);
+  antet(ws, 3, ["Acum", "Ce înseamnă", ...(cuAnterior ? ["Față de anul trecut"] : [])]);
+  for (const c of cifreSimple(orar)) if (cuAnterior || c.cheie !== "pastrate") ws.addRow([c.v, c.text, (cuAnterior && c.fata) || ""]);
+  if (cuAnterior) { ws.addRow([]); ws.addRow(["Din ore", "Față de anul trecut"]).font = { bold: true };
+  for (const [k, v] of Object.entries(st.pe_stare)) { const r = ws.addRow([procent(v, st.activitati), STARE[k] || k]); if (CUL_STARE[k]) r.getCell(2).fill = plin(CUL_STARE[k]); } }
+  ws.addRow([]); ws.addRow([LEGENDA]); ws.addRow([(cuAnterior ? "Culorile de mai sus sunt folosite în foile pe serii. " : "") + "În foaia Profesori, fundalul arată preferința cadrului: verde, portocaliu sau roșu."]);
   if (st.probleme_obligatorii.length) { ws.addRow([]); ws.addRow(["De rezolvat"]).font = { bold: true }; st.probleme_obligatorii.forEach((p) => ws.addRow([p])); }
-  [40, 42, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  [12, 62, 52].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   pagina(ws);
 
   // câte o foaie pe serie: zile și intervale pe rânduri, semigrupe pe coloane
@@ -166,7 +165,7 @@ export async function excelComplet(orar, D, despre) {
             c.value = text; c.alignment = MIJLOC; c.font = { size: 10 }; h = Math.max(h, inaltime(text, lat - 2));
           }
           const stare = ["mutată (altă zi/oră)", "nouă", "altă sală", "altă săptămână (pare/impare)"].find((k) => u.r.some((r) => r.stare === k));
-          if (stare) c.fill = plin(CUL_STARE[stare]);
+          if (stare && cuAnterior) c.fill = plin(CUL_STARE[stare]);
         }
         ws.getRow(rd).height = h; deAsezat.forEach((f) => f(h));
       }
@@ -208,10 +207,12 @@ export async function excelComplet(orar, D, despre) {
   mare("Săli", D.sali.map((s) => [s.cod, `${s.cod} (${s.tip}, ${s.capacitate} loc.)${s.activa ? "" : " – inactivă"}`]), (r) => r.sala, (k) => (activa.get(k) ? null : "D9D9D9"));
 
   const loc = (a) => (a?.zi ? `${ZILE[a.zi - 1]} ${ORE[a.slot - 1]}, ${a.sala}${a.saptamani !== "toate" ? `, săpt. ${a.saptamani}` : ""}` : "—");
+  if (cuAnterior) {
   const M = orar.rezultat.filter((r) => r.stare !== "neschimbată");
   ws = tabel(wb, "Modificări", [["Schimbare", 26], ["Disciplina", 34], ["Tip", 6], ["Formația", 22], ["Cadru didactic", 24], ["Anul trecut", 34], ["Acum", 34], ["De ce", 60]],
-    M.map((r) => [r.stare, r.disciplina, r.tip, r.formatie, r.cadru, loc(r.anterior), r.zi ? loc(r) : "NEPLASATĂ", r.motiv || ""]));
+    M.map((r) => [STARE[r.stare] || r.stare, r.disciplina, r.tip, r.formatie, r.cadru, loc(r.anterior), r.zi ? loc(r) : "NEPLASATĂ", r.motiv || ""]));
   M.forEach((r, i) => { ws.getCell(i + 2, 1).fill = plin(CUL_STARE[r.stare] || "FFFFFF"); });
+  }
   foaieLista(wb, R);
   await descarca(wb, "Orar_FAIMA_complet");
 }

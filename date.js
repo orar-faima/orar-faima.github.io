@@ -118,7 +118,7 @@ export async function publicaOrar(orar) {
 const verifica = ({ data, error }) => { if (error) throw new Error(mesaj(error)); return data; };
 
 export async function versiuni() {
-  return verifica(await sb.from("versiuni_orar").select("id,stare,generat_la,publicat_la,statistici")
+  return verifica(await sb.from("versiuni_orar").select("id,stare,generat_la,publicat_la,statistici,statistici_anterior")
     .eq("an_universitar", AN_UNIVERSITAR).eq("semestru", SEMESTRU).in("stare", ["publicat", "arhivat"]).order("publicat_la", { ascending: false }));
 }
 // o versiune întreagă, în același format ca orarul publicat
