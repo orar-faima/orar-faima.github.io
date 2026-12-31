@@ -313,7 +313,7 @@ function fereastraParola() {
 
 // o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
 // Orarul de pe prima pagină: orele se așază, apoi una singură se mută, ca în generator. [zi, interval, tip, materia, sala]
-const EXEMPLU = [[1, 1, "C", "Macroeconomie", "A101"], [1, 2, "S", "Statistică", "A204"], [2, 2, "L", "Fizică", "A303"], [2, 3, "L", "Fizică", "A303"], [3, 1, "S", "Limba engleză", "A205"], [3, 3, "C", "Analiză", "A101"], [4, 2, "C", "Contabilitate", "B101"], [4, 3, "S", "Contabilitate", "B201"], [4, 4, "L", "Programare", "A302"], [5, 1, "P", "Management", "B202"], [5, 2, "C", "Fizică", "A101"]];
+const EXEMPLU = [[1, 1, "C", "Economie", "A101"], [1, 2, "S", "Statistică", "A204"], [2, 2, "L", "Fizică", "A303"], [2, 3, "L", "Fizică", "A303"], [3, 1, "S", "Limba engleză", "A205"], [3, 3, "C", "Analiză", "A101"], [4, 2, "C", "Finanțe", "B101"], [4, 3, "S", "Finanțe", "B201"], [4, 4, "L", "Programare", "A302"], [5, 1, "P", "Marketing", "B202"], [5, 2, "C", "Fizică", "A101"]];
 function foaie() {
   const loc = (z, i) => `grid-column:${z + 1};grid-row:${i + 1}`;
   return `<div class="foaie" aria-hidden="true"><div class="f-sus"><b>Semigrupa IEI1-1a</b><span>o singură oră mutată față de anul trecut</span></div><div class="f-grila">

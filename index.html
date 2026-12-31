@@ -7,8 +7,8 @@
 <meta name="description" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
 <link rel="icon" href="img/faima.png">
 <link rel="preload" href="font/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=508e541928">
-<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=508e541928","./config.js":"./config.js?v=508e541928","./date.js":"./date.js?v=508e541928","./diagonala.js":"./diagonala.js?v=508e541928","./excel.js":"./excel.js?v=508e541928","./generator.js":"./generator.js?v=508e541928","./mutare.js":"./mutare.js?v=508e541928","./sali.js":"./sali.js?v=508e541928"}}</script>
+<link rel="stylesheet" href="style.css?v=344f927d3e">
+<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=344f927d3e","./config.js":"./config.js?v=344f927d3e","./date.js":"./date.js?v=344f927d3e","./diagonala.js":"./diagonala.js?v=344f927d3e","./excel.js":"./excel.js?v=344f927d3e","./generator.js":"./generator.js?v=344f927d3e","./mutare.js":"./mutare.js?v=344f927d3e","./sali.js":"./sali.js?v=344f927d3e"}}</script>
 <script>try{const t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
@@ -23,11 +23,11 @@
 <main class="wrap" id="app"><p class="muted" id="incarc">Se încarcă datele…</p></main>
 <script src="lib/supabase.js"></script>
 <script>
-window.VERSIUNE="508e541928";
+window.VERSIUNE="344f927d3e";
 // dacă aplicația nu pornește (fișier lipsă sau vechi, fără internet), spune asta în loc să rămână la „Se încarcă”
 (function(){const spune=()=>{const p=document.getElementById("incarc");if(p&&!window.PORNITA)p.innerHTML='Aplicația nu a pornit. <button type="button" onclick="location.reload()">Reîncarcă pagina</button>'};
 addEventListener("error",spune,true);setTimeout(spune,15000)})();
 </script>
-<script type="module" src="app.js?v=508e541928"></script>
+<script type="module" src="app.js?v=344f927d3e"></script>
 </body>
 </html>
