@@ -239,3 +239,9 @@ dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:fle
 #tur-loc{position:fixed;z-index:20;border-radius:10px;box-shadow:0 0 0 3px var(--gold),0 0 0 200vmax #000a;pointer-events:none}
 #tur{position:fixed;margin:0;width:min(360px,calc(100vw - 24px));border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0006}#tur::backdrop{background:none}#tur p{margin:8px 0 14px}#tur .row{justify-content:flex-end}#tur .row .muted{margin-inline-end:auto;font-size:14px}
 @media print{.aici{display:none}}
+
+/* lacătul și jurnalul */
+.lacat{vertical-align:-1px}.semn.blocat{color:var(--cob-ink)}
+.d-lacat{margin:0 0 14px}.d-lacat p{margin:0 0 8px}.d-lacat button+button{margin-inline-start:8px}
+#g-blocate{margin:0 0 14px}#g-blocate summary,#j-tab summary{cursor:pointer}#g-blocate li{margin:6px 0}
+#j-tab ul{margin:8px 0 0;padding-left:18px;max-height:320px;overflow:auto}#j-tab li{margin-bottom:6px}#j-tab td:first-child{white-space:nowrap}#j-mai{margin-top:14px}

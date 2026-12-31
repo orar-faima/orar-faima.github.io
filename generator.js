@@ -222,12 +222,29 @@ export function genereaza(date, optiuni = {}) {
     return { rezultat: construiesteRezultat(new Map()), statistici: null };
   }
 
-  // ------------------------------------------------------------------ 1. păstrăm orarul anterior
+  // ------------------------------------------------------------------ 0. orele blocate de administrator: rămân exact unde au fost puse
+  // optiuni.blocate = [{ activitate_id, interval_id, saptamani, sala }]; una care ar încălca o regulă obligatorie este ignorată și raportată
   const motiv = new Map();
   const nume = (id) => act.get(id).eticheta;
+  const fixe = new Set(), nerespectate = [];
+  for (const b of optiuni.blocate || []) {
+    const x = act.get(b.activitate_id); if (!x) continue;
+    const t = b.interval_id - 1, mask = MASCA[b.saptamani], s = salaByCod.get(b.sala);
+    const cu = s ? [...conflicte(x, t, mask, s.id)].map(nume) : [];
+    const de_ce = culoare(x.cadru, t) === "rosu" ? `${cadre.get(x.cadru).nume} a marcat ROȘU acest interval`
+      : !s || !x.sali.some((r) => r.id === s.id) ? `sala ${b.sala} nu mai este disponibilă sau potrivită`
+      : !x.masti.includes(mask) ? "frecvența activității s-a schimbat"
+      : cu.length ? `se suprapune cu altă oră blocată: ${cu.join("; ")}` : "";
+    if (de_ce) { nerespectate.push({ activitate_id: x.id, eticheta: x.eticheta, de_ce }); continue; }
+    pune(x, { t, mask, sala: s.id }); fixe.add(x.id);
+    motiv.set(x.id, x.prev ? "blocată aici de administrator" : "activitate nouă, blocată aici de administrator");
+  }
+
+  // ------------------------------------------------------------------ 1. păstrăm orarul anterior
   const faraSala = [];
   const ordine = [...acts].sort((x, y) => y.units.length - x.units.length || y.a.nr_studenti - x.a.nr_studenti);
   for (const x of ordine) {
+    if (fixe.has(x.id)) continue;
     if (!x.prev) { motiv.set(x.id, x.a.formatie_tip === "grupa" && grupe.get(x.a.grupa_id)?.noua ? "activitate nouă (grupă nouă)" : "activitate nouă"); continue; }
     const { t, mask } = x.prev;
     if (culoare(x.cadru, t) === "rosu") { motiv.set(x.id, `${cadre.get(x.cadru).nume} a marcat ROȘU ${ZILE[Math.floor(t / NS)]} ${ORE[t % NS]}`); continue; }
@@ -268,6 +285,7 @@ export function genereaza(date, optiuni = {}) {
           const ocupanti = (occR.get(r.id * NT + t) || []).filter((id) => loc.get(id).mask & mask);
           const mutari = [];
           for (const id of ocupanti) {
+            if (fixe.has(id)) { mutari.length = 0; mutari.push(null); break; }
             const y = act.get(id), py = loc.get(id);
             const cly = salaById.get(py.sala).cladire;
             const alt = [...y.sali].sort((p, q) => (p.cladire !== cly) - (q.cladire !== cly)).find((q) => q.id !== r.id && salaLibera(y, py.t, py.mask, q.id) && !mutari.some((m) => m.sala === q.id));
@@ -300,7 +318,7 @@ export function genereaza(date, optiuni = {}) {
     let best = null;
     for (const v of variante(x, true)) {
       const cf = [...conflicte(x, v.t, v.mask, v.sala)];
-      if (cf.some((id) => ultimEvacuator.get(x.id) === id)) continue;
+      if (cf.some((id) => fixe.has(id) || ultimEvacuator.get(x.id) === id)) continue;
       const c = cf.length * 1000 + cf.reduce((s, id) => s + act.get(id).units.length, 0) + rand() * 50;
       if (!best || c < best.c) best = { v, cf, c };
     }
@@ -315,7 +333,7 @@ export function genereaza(date, optiuni = {}) {
 
   // ------------------------------------------------------------------ 3. îmbunătățire pentru studenți (mută doar dacă merită)
   let mutariOpt = 0;
-  const plasate = acts.filter((x) => loc.has(x.id));
+  const plasate = acts.filter((x) => loc.has(x.id) && !fixe.has(x.id));
   for (let i = 0; i < iteratii && plasate.length; i++) {
     const x = plasate[Math.floor(rand() * plasate.length)];
     const vechi = loc.get(x.id);
@@ -339,7 +357,7 @@ export function genereaza(date, optiuni = {}) {
 
   // ------------------------------------------------------------------ rezultat + verificări
   const rezultat = construiesteRezultat(motiv);
-  return { rezultat, statistici: { ...verifica(rezultat, date), mutari_optimizare: mutariOpt }, ponderi: W };
+  return { rezultat, statistici: { ...verifica(rezultat, date), mutari_optimizare: mutariOpt }, blocate_nerespectate: nerespectate, ponderi: W };
 
   function construiesteRezultat(motiv) { return acts.map((x) => {
     const pl = loc.get(x.id);

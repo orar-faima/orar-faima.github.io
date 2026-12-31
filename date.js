@@ -75,19 +75,27 @@ export const orarPublic = (cod) => apelOptional("orar_public", { p_cod: cod });
 export const programPublic = () => (sb ? apelOptional("program_public") : Promise.resolve(null));
 export const seteazaCautarePublica = (pornit) => apel("seteaza_cautare_publica", { p_pornit: pornit });
 
+// ---------------------------------------------------------------- lacătul și jurnalul (scriptul 12); doar administratorul
+// [{ activitate_id, interval_id, sala, saptamani }]; null = scriptul 12 nu a fost încă rulat în bază
+export const oreBlocate = () => apelOptional("ore_blocate_lista");
+export const blocheazaOra = (r) => apel("blocheaza_ora", { p_activitate: r.activitate_id, p_interval: r.interval_id, p_sala: r.sala, p_saptamani: r.saptamani });
+export const deblocheazaOra = (id) => apel("deblocheaza_ora", { p_activitate: id });
+export const PAGINA_JURNAL = 50;
+export const citesteJurnalul = (inainte, actiuni) => apelOptional("citeste_jurnalul", { p_inainte: inainte, p_actiuni: actiuni, p_limita: PAGINA_JURNAL });
+
 // iso sau null (fără termen); doar administratorul
 export async function seteazaTermen(iso) { return apel("seteaza_termen_preferinte", { p_termen: iso }); }
 
 // Tot ce are voie să vadă utilizatorul curent. Întoarce { cont, date, orar, prefActualizate, termen }.
 export async function incarca() {
-  const [r, termen, semestru] = await Promise.all([apel("incarca_date"), starePreferinte(), apelOptional("setari_semestru")]);
+  const [r, termen, semestru, blocate] = await Promise.all([apel("incarca_date"), starePreferinte(), apelOptional("setari_semestru"), oreBlocate()]);
   const prefActualizate = {};
   for (const p of r.date.preferinte_cadre) {
     if (p.actualizat_la && !(prefActualizate[p.cadru_id]?.iso >= p.actualizat_la))
       prefActualizate[p.cadru_id] = { iso: p.actualizat_la, la: new Date(p.actualizat_la).toLocaleString("ro-RO") };
   }
   for (const [id, iso] of Object.entries(termen?.trimise || {})) prefActualizate[id] = { iso, la: new Date(iso).toLocaleString("ro-RO") };
-  return { ...r, prefActualizate, termen, semestru };
+  return { ...r, prefActualizate, termen, semestru, blocate };
 }
 
 // înlocuiește tot calendarul profesorului conectat; întoarce data salvării

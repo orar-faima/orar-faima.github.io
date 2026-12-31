@@ -4,8 +4,8 @@ const generator = import("./generator.js" + self.location.search);
 
 self.onmessage = async (e) => {
   const { genereaza, verifica } = await generator;
-  const date = e.data;
+  const { blocate = [], ...date } = e.data;
   const anterior = verifica(genereaza(date, { doar_anterior: true }).rezultat, date);
-  const r = genereaza(date);
-  self.postMessage({ generat_la: new Date().toLocaleString("ro-RO"), statistici: r.statistici, statistici_anterior: anterior, rezultat: r.rezultat });
+  const r = genereaza(date, { blocate });
+  self.postMessage({ generat_la: new Date().toLocaleString("ro-RO"), statistici: r.statistici, statistici_anterior: anterior, rezultat: r.rezultat, blocate_nerespectate: r.blocate_nerespectate });
 };

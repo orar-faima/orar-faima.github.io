@@ -37,3 +37,4 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - **Orele de vârf** (Săli și încărcare): cât la sută din săli și din cadre sunt ocupate în fiecare interval.
 - După orice modificare a fișierelor, `versiune.py` pune o versiune nouă în `index.html`, ca browserul să nu amestece fișiere vechi cu noi.
 - **Două orare alăturate** (Orar): doi profesori, două săli sau două grupe, cu „Mută aici” în intervalele libere. **Turul ghidat** pornește singur o singură dată pentru fiecare cont (semnul `tur_vazut` stă pe cont, în Supabase Auth); pașii lui sunt în constanta `TUR`.
+- **Lacătul** (panoul unei ore, ca administrator): ora blocată rămâne exact pe loc la o generare nouă; dacă ar încălca o regulă obligatorie, generatorul o mută și spune de ce. **Jurnalul** (fila Jurnal) este scris de baza de date. Amândouă cer scriptul 12.
