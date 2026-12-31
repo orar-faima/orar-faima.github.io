@@ -45,6 +45,13 @@ export async function schimbaParola(veche, noua) {
 }
 
 // scope local: ieșirea de aici nu închide sesiunile de pe alte dispozitive
+// Turul ghidat pornește singur o singură dată pentru fiecare cont, pe orice calculator; semnul stă pe cont, în Supabase Auth.
+export async function turVazutPeCont() {
+  const { data } = await sb.auth.getSession();
+  return !!data.session?.user?.user_metadata?.tur_vazut;
+}
+export async function noteazaTurul() { try { await sb.auth.updateUser({ data: { tur_vazut: true } }); } catch {} }
+
 export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
 
 // Termenul pentru preferințe: { termen, deschis, trimise }. null = scriptul 06 nu a fost încă rulat în bază; totul merge ca fără termen.

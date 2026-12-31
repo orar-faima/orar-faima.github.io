@@ -1,5 +1,5 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { esteConectat, autentifica, iesire, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica } from "./date.js";
+import { esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica } from "./date.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { saptamanaCurenta, saptamani, descarcaIcs } from "./calendar.js";
 import { ADRESA_PUBLICA } from "./config.js";
@@ -35,7 +35,7 @@ async function porneste() {
   ultim = vazut = doua = null; pasi = []; refa = []; ciorna = null; tab = null;
   document.body.classList.remove("acasa");
   deseneaza();
-  if (ORAR && !turVazut()) pornesteTurul();
+  if (ORAR) await turulLaPrimaIntrare();
 }
 async function iesi() {
   await iesire();
@@ -210,7 +210,13 @@ function pornesteTurul() {
   try { localStorage.setItem("tur-" + user.rol, "1"); } catch {}
   dlg.showModal(); arata();
 }
-const turVazut = () => { try { return !!localStorage.getItem("tur-" + user.rol); } catch { return true; } };
+// Pornește singur doar la prima intrare a contului; după aceea numai din buton.
+async function turulLaPrimaIntrare() {
+  let aici = false; try { aici = !!localStorage.getItem("tur-" + user.rol); } catch {}
+  const peCont = await turVazutPeCont();
+  if (!aici && !peCont) pornesteTurul();
+  if (!peCont) noteazaTurul();
+}
 
 // ------------------------------------------------------------------ tema: întâi cea a dispozitivului, apoi ce alege utilizatorul
 function tema() {
