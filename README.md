@@ -45,3 +45,9 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - Culorile sunt în `:root`, la începutul fișierului `style.css`.
 - Meniul principal stă în antet (`#nav`), iar contul are un meniu separat (`#cont`): tur ghidat, schimbarea parolei, ieșire.
 - Când o oră este mutată, funcția `cuZbor` din `app.js` o arată plecând din locul vechi spre cel nou. Animațiile se opresc singure dacă în sistem este ales „Reducere mișcare”.
+
+## Pagina „Acasă” (31.12.2026)
+
+- Se deschide prima după autentificare (`vAcasa` în `app.js`) și folosește datele deja citite, fără tabele noi în bază.
+- **Administrator**: ce este de rezolvat (`deRezolvat`), sălile ocupate azi sau în următoarea zi cu ore, cifrele orarului publicat, ultimele modificări din jurnal (după scriptul 12).
+- **Profesor** și **student**: ora care urmează, restul zilei și săptămâna pe scurt; profesorul vede și starea preferințelor.

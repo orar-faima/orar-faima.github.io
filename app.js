@@ -71,19 +71,19 @@ function deseneaza() {
   $("tur-start").onclick = pornesteTurul;
   $("parola").onclick = fereastraParola;
   $("iesire").onclick = iesi;
-  const tabs = user.rol === "admin" ? [["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"], ["zi", "Programul zilei"], ["sali", "Săli și încărcare"], ["ist", "Istoric"], ["jur", "Jurnal"], ["set", "Setări"]]
-    : user.rol === "profesor" ? [["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"]] : [["orarmeu", "Orarul meu"]];
+  const tabs = user.rol === "admin" ? [["acasa", "Acasă"], ["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["mod", "Modificări"], ["zi", "Programul zilei"], ["sali", "Săli și încărcare"], ["ist", "Istoric"], ["jur", "Jurnal"], ["set", "Setări"]]
+    : user.rol === "profesor" ? [["acasa", "Acasă"], ["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"]] : [["acasa", "Acasă"], ["orarmeu", "Orarul meu"]];
   inchideSertar(false);
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   $("nav").innerHTML = `<div class="tabs wrap" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}<i class="ind" aria-hidden="true"></i></div>`;
   $("app").innerHTML = `<section id="vz"></section>`;
   semnFila(true);
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; deseneaza(); }));
-  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "gen" && tab !== "jur" && tab !== "set" && tab !== "pref" && tab !== "mypref") {
+  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "acasa" && tab !== "gen" && tab !== "jur" && tab !== "set" && tab !== "pref" && tab !== "mypref") {
     $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
     return;
   }
-  ({ orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, zi: vZi, sali: vSali, ist: vIstoric, jur: vJurnal, set: vSetari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
+  ({ acasa: vAcasa, orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, zi: vZi, sali: vSali, ist: vIstoric, jur: vJurnal, set: vSetari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
 }
 
 // Linia aurie de sub fila deschisă: alunecă de la fila de dinainte.
@@ -871,20 +871,23 @@ function inel(v) {
   const m = /^([\d,]+)%$/.exec(v), f = /^(\d+)\/(\d+)$/.exec(v), p = m ? parseFloat(m[1].replace(",", ".")) : f ? (100 * f[1]) / (f[2] || 1) : null;
   return p === null ? "" : `<div class="inel" style="--p:${p}" aria-hidden="true"></div>`;
 }
-function statsHtml(s, a) {
+function cifre(s, a, scurt = false) {
   const rand = (k, v, ant, bun) => `<div class="stat ${bun === undefined ? "" : bun ? "bun" : "rau"}">${inel(v)}<div class="v">${v}</div><div class="k">${k}</div>${typeof v === "number" && ant !== undefined ? `<div class="mb" aria-hidden="true"><i style="width:${(100 * v) / Math.max(v, ant, 1)}%"></i><i class="ant" style="width:${(100 * ant) / Math.max(v, ant, 1)}%"></i></div>` : ""}${ant !== undefined ? `<div class="d muted">an trecut: ${ant}</div>` : ""}</div>`;
   const pr = s.probleme_obligatorii.length;
   // activitățile noi nu au cu ce fi comparate
   const vechi = s.activitati - (s.pe_stare["nouă"] || 0), mutate = (s.pe_stare["mutată (altă zi/oră)"] || 0) + (s.pe_stare["neplasată"] || 0);
   return `<div class="stats">
     ${rand("au rămas în aceeași zi, la aceeași oră", vechi ? `${Math.floor((1000 * (vechi - mutate)) / vechi) / 10}%`.replace(".", ",") : "–")}
-    ${rand("activități plasate", `${s.plasate}/${s.activitati}`, `${a.plasate}/${a.activitati}`, s.plasate === s.activitati)}
+    ${scurt ? "" : rand("activități plasate", `${s.plasate}/${s.activitati}`, `${a.plasate}/${a.activitati}`, s.plasate === s.activitati)}
     ${rand("reguli obligatorii încălcate", pr, a.probleme_obligatorii.length, pr === 0)}
     ${rand("ferestre la studenți", s.ferestre_semigrupe, a.ferestre_semigrupe, s.ferestre_semigrupe <= a.ferestre_semigrupe)}
-    ${rand("schimbări de clădire într-o zi", s.schimbari_cladire, a.schimbari_cladire, s.schimbari_cladire <= a.schimbari_cladire)}
-    ${rand("ore în intervale portocalii", s.portocalii, a.portocalii, s.portocalii <= a.portocalii)}
-    ${rand("ore în intervale verzi", s.verzi, a.verzi)}
-  </div>
+    ${scurt ? "" : rand("schimbări de clădire într-o zi", s.schimbari_cladire, a.schimbari_cladire, s.schimbari_cladire <= a.schimbari_cladire)}
+    ${scurt ? "" : rand("ore în intervale portocalii", s.portocalii, a.portocalii, s.portocalii <= a.portocalii)}
+    ${scurt ? "" : rand("ore în intervale verzi", s.verzi, a.verzi)}
+  </div>`;
+}
+function statsHtml(s, a) {
+  return `${cifre(s, a)}
   <h3>Față de orarul de anul trecut</h3>
   <div class="bars">${Object.entries(s.pe_stare).sort((x, y) => y[1] - x[1]).map(([k, v]) =>
     `<div class="br"><span>${esc(k)}</span><span class="f" style="width:${(100 * v) / s.activitati}%"></span><span>${v}</span></div>`).join("")}</div>`;
@@ -925,7 +928,7 @@ function vGenerare() {
       D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; SEM = r.semestru; BLOCATE = r.blocate; indexeaza();
     } catch (err) { return gata(err.message); }
     const w = new Worker(`worker.js?v=${window.VERSIUNE}`, { type: "module" });
-    w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; refa = []; if (tab === "gen") vGenerare(); else if (tab === "orar" && !vazut) vAdminOrar(); };
+    w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; refa = []; if (tab === "gen") vGenerare(); else if (tab === "acasa") vAcasa(); else if (tab === "orar" && !vazut) vAdminOrar(); };
     w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
     w.postMessage({ ...D, blocate: BLOCATE || [] });
   };
@@ -947,6 +950,121 @@ function vModificari() {
     ${l.map((r) => `<tr><td>${esc(r.stare)}</td><td>${esc(r.disciplina)} (${esc(r.tip)}) – ${esc(r.formatie)}</td><td>${esc(r.cadru)}</td><td>${esc(f(r.anterior))}</td><td>${esc(f(r.zi ? r : null))}</td><td>${esc(r.motiv)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
+
+// ------------------------------------------------------------------ acasă: ce contează acum, pentru fiecare rol
+const mergiLa = (t) => { tab = t; deseneaza(); scrollTo(0, 0); };
+const cateZile = (t) => Math.round((dinIso(t) - dinIso(isoLocal(new Date()))) / 86400000);
+const pesteZile = (n) => (n === 0 ? "azi" : n === 1 ? "mâine" : `peste ${n}${n % 100 >= 20 || n % 100 === 0 ? " de" : ""} zile`);
+const ziLunga = (t) => dinIso(t).toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long" });
+const cateOre = (n) => (n === 1 ? "o oră" : `${n}${n % 100 >= 20 || (n && n % 100 === 0) ? " de" : ""} ore`);
+const mare = (s) => s[0].toUpperCase() + s.slice(1);
+// Prima zi, de azi înainte, în care se mai ține ceva din listă: { t, ore }. Azi nu se mai pun la socoteală orele terminate.
+function ziuaUrmatoare(lista) {
+  const acum = new Date();
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(acum.getFullYear(), acum.getMonth(), acum.getDate() + i, 12), z = d.getDay(), t = isoLocal(d);
+    if (z < 1 || z > 5 || liberaLa(t)) continue;
+    const par = paritateLa(t); if (!par) continue;
+    const ore = lista.filter((r) => r.zi === z && (par === "toate" || r.saptamani === "toate" || r.saptamani === par) && (i || 8 + 2 * r.slot > acum.getHours())).sort((a, b) => a.slot - b.slot || a.sala.localeCompare(b.sala));
+    if (ore.length) return { t, ore, par };
+  }
+  return null;
+}
+const semSapt = (r, par) => (par === "toate" && r.saptamani !== "toate" ? ` <span class="tag par">${r.saptamani === "impare" ? "impar" : "par"}</span>` : "");
+function antetAcasa(extra = "") {
+  const w = saptamanaCurenta(SEM), azi = isoLocal(new Date());
+  const sem = !w ? "" : w.fel === "curs" ? `Săptămâna ${w.nr} din ${SEM.saptamani}, ${w.paritate === "impare" ? "impară" : "pară"}.` : w.fel === "vacanta" ? "Săptămână de vacanță."
+    : w.fel === "inainte" ? `Semestrul începe ${ziLunga(SEM.inceput)}, ${pesteZile(cateZile(SEM.inceput))}.` : "Semestrul s-a încheiat.";
+  return `<h2>${mare(ziLunga(azi))}</h2>${sem || extra ? `<p class="muted" id="a-sem">${[sem, extra].filter(Boolean).join(" ")}</p>` : ""}`;
+}
+
+function vAcasa() {
+  if (user.rol === "admin") return vAcasaAdmin();
+  const prof = user.rol === "profesor", l = ORAR ? oreleMele() : [], u = ziuaUrmatoare(l), w = saptamanaCurenta(SEM);
+  const loc = (r) => [prof ? r.formatie : r.cadru, D.cladiri?.find((c) => c.id === D.sali.find((s) => s.cod === r.sala)?.cladire_id)?.nume || r.cladire].filter(Boolean).map(esc).join("<br>");
+  let urmeaza;
+  if (!ORAR) urmeaza = `<section class="urmeaza"><h3>Orarul nu este încă publicat</h3><p>Va apărea aici imediat ce îl publică administratorul.</p></section>`;
+  else if (!u) urmeaza = `<section class="urmeaza"><h3>${l.length ? "Nu mai sunt ore în acest semestru" : "Nu aveți ore în orarul publicat"}</h3></section>`;
+  else {
+    const n = cateZile(u.t), prima = u.ore[0], acum = !n && new Date().getHours() >= 6 + 2 * prima.slot, odata = u.ore.filter((r) => r.slot === prima.slot);
+    const cand = acum ? `Acum, până la ora ${8 + 2 * prima.slot}` : `${n === 0 ? "Urmează azi" : n === 1 ? "Urmează mâine" : w?.fel === "inainte" ? `Prima oră din semestru, ${ziLunga(u.t)}` : `Urmează ${ziLunga(u.t)}`}, ${ORE[prima.slot - 1]}`;
+    const rest = u.ore.filter((r) => r.slot !== prima.slot);
+    urmeaza = `<section class="urmeaza"><p class="cand">${cand}</p>${odata.map((r) => `<div class="ora1"><h3>${esc(r.disciplina)}</h3><p>${TIP[r.tip]}${semSapt(r, u.par)}<br>${loc(r)}</p><b class="sala"><span>sala</span> ${esc(r.sala)}</b></div>`).join("")}
+      ${rest.length ? `<ul class="rest" aria-label="Restul zilei">${rest.map((r) => `<li><span>${ORE[r.slot - 1]}</span><b>${esc(r.disciplina)} (${r.tip})${semSapt(r, u.par)}</b><span>sala ${esc(r.sala)}</span></li>`).join("")}</ul>` : `<p class="rest">${n === 0 ? "Apoi nu mai aveți ore azi." : odata.length > 1 ? "Altceva nu mai aveți în acea zi." : "Este singura oră din acea zi."}</p>`}</section>`;
+  }
+  const medie = l.reduce((s, r) => s + (r.saptamani === "toate" ? 2 : 1), 0);
+  // în fiecare interval: sus săptămânile impare, jos cele pare, ca în orar
+  const cel = (z, s, p) => { const r = l.find((q) => q.zi === z && q.slot === s && (q.saptamani === "toate" || q.saptamani === p)); return `<i class="${r ? "plin " + r.tip : ""}"></i>`; };
+  const zile = ZILE.map((nume, i) => {
+    const o = l.filter((r) => r.zi === i + 1), s = o.map((r) => r.slot);
+    return `<li><b>${nume}</b><span class="banda" aria-hidden="true">${ORE.map((_, k) => `<span>${cel(i + 1, k + 1, "impare")}${cel(i + 1, k + 1, "pare")}</span>`).join("")}</span><span class="cat">${o.length ? `${ORE[Math.min(...s) - 1].split("–")[0]}–${ORE[Math.max(...s) - 1].split("–")[1]}` : "liber"}</span></li>`;
+  }).join("");
+  const sapt = ORAR && l.length ? `<section><div class="cap"><h3>Săptămâna pe scurt</h3><button data-mergi="orarmeu">Vezi orarul</button></div>
+    <ul class="zile">${zile}</ul><p class="muted mic-leg">${nrAct(l)}, ${cateOre(medie)} pe săptămână, în medie.${l.some((r) => r.saptamani !== "toate") ? " Jumătatea de sus arată săptămânile impare, cea de jos pe cele pare." : ""}</p></section>` : "";
+  $("vz").innerHTML = `${antetAcasa()}<div class="acasa-2">${urmeaza}<div class="col">${prof ? prefAcasa() : ""}${sapt}</div></div>`;
+  legaAcasa();
+}
+function prefAcasa() {
+  const m = Object.values(prefDe(user.id)), n = (c) => m.filter((x) => x === c).length, inchis = TERMEN && !TERMEN.deschis;
+  const nr = [["verde", "Prefer"], ["portocaliu", "Mai degrabă nu"], ["rosu", "Indisponibil"]].map(([c, t]) => `<span><span class="sw ${c}"></span>${t}: <b>${n(c)}</b></span>`).join("");
+  return `<section id="a-pref"><div class="cap"><h3>Preferințele mele</h3><button data-mergi="mypref">${inchis ? "Vezi" : m.length ? "Modifică" : "Completează"}</button></div>
+    ${m.length ? `<div class="culori">${nr}</div>` : `<p>Nu ați marcat încă niciun interval.</p>`}
+    ${TERMEN?.termen ? `<p class="muted">${inchis ? "Termenul a trecut" : "Termen-limită"}: ${esc(termenText(TERMEN.termen))}.</p>` : ""}${ciorna?.mod ? `<p class="lipsa">Aveți modificări nesalvate.</p>` : ""}</section>`;
+}
+function legaAcasa() {
+  document.querySelectorAll("[data-mergi]").forEach((b) => (b.onclick = () => { if (b.dataset.lipsa) doarLipsa = true; if (b.dataset.zi) ziAleasa = b.dataset.zi; if (b.dataset.mergi === "orar") { vazut = null; doua = null; } mergiLa(b.dataset.mergi); }));
+}
+
+// [număr, text, fila care se deschide, atribute] – doar ce cere o acțiune, în ordinea importanței
+function deRezolvat(publicatLa) {
+  const out = [], are = new Set(D.preferinte_cadre.map((p) => p.cadru_id)), cate = (n, unu, multe) => (n === 1 ? unu : multe);
+  if (!ORAR && !ultim) out.push(["!", "Nu există încă un orar publicat", "gen"]);
+  if (ultim) out.push(["!", "Aveți o ciornă nepublicată", "orar"]);
+  if (ORAR) {
+    const rele = ORAR.statistici.probleme_obligatorii.length;
+    if (rele) out.push([rele, cate(rele, "regulă obligatorie încălcată", "reguli obligatorii încălcate"), "gen"]);
+    const rosii = new Set(D.preferinte_cadre.filter((p) => p.culoare === "rosu").map((p) => p.cadru_id + "/" + p.interval_id));
+    const peRosu = ORAR.rezultat.filter((r) => r.zi && rosii.has(r.cadru_id + "/" + r.interval_id)).length;
+    if (peRosu) out.push([peRosu, cate(peRosu, "oră publicată într-un interval indisponibil", "ore publicate în intervale indisponibile"), "gen"]);
+    const nepl = ORAR.rezultat.filter((r) => !r.zi).length;
+    if (nepl) out.push([nepl, cate(nepl, "activitate fără loc în orar", "activități fără loc în orar"), "gen"]);
+  }
+  const lipsa = D.cadre_didactice.filter((c) => !PREF_LA[c.id] && !are.has(c.id)).length;
+  if (lipsa) out.push([lipsa, cate(lipsa, "cadru didactic nu și-a completat preferințele", "cadre didactice nu și-au completat preferințele"), "pref", ' data-lipsa="1"']);
+  const dupa = publicatLa ? Object.values(PREF_LA).filter((p) => p.iso > publicatLa).length : 0;
+  if (dupa) out.push([dupa, cate(dupa, "cadru didactic și-a schimbat preferințele după publicare", "cadre didactice și-au schimbat preferințele după publicare"), "pref"]);
+  if (!SEM?.inceput) out.push(["!", "Lipsesc datele semestrului", "set"]);
+  if (ORAR && AFIS.alarme) { const n = zileIncarcate(ORAR.rezultat, D).length; if (n) out.push([n, cate(n, "zi prea încărcată", "zile prea încărcate"), "gen"]); }
+  return out;
+}
+const rezolvatHtml = (l) => (l.length ? `<ul class="lucruri">${l.map(([n, t, f, x = ""]) => `<li><button data-mergi="${f}"${x}><b>${n}</b><span>${t}</span>${pic("jos")}</button></li>`).join("")}</ul>` : `<p class="ok">Totul este în regulă. Nu aveți nimic de rezolvat.</p>`);
+
+async function vAcasaAdmin() {
+  const R = ORAR ? ORAR.rezultat.filter((r) => r.zi) : [], u = ziuaUrmatoare(R), sali = D.sali.filter((s) => s.activa !== 0 && s.activa !== false).length;
+  let program = "";
+  if (u) {
+    const n = cateZile(u.t), z = dinIso(u.t).getDay(), toata = R.filter((r) => r.zi === z && (u.par === "toate" || r.saptamani === "toate" || r.saptamani === u.par));
+    const pe = ORE.map((_, i) => new Set(toata.filter((r) => r.slot === i + 1).map((r) => r.sala)).size), slotAcum = n ? 0 : Math.floor((new Date().getHours() - 8) / 2) + 1;
+    program = `<section id="a-zi"><div class="cap"><h3>${n === 0 ? "Astăzi" : n === 1 ? "Mâine" : `Următoarea zi cu ore: ${ziLunga(u.t)}`}</h3><button data-mergi="zi" data-zi="${u.t}">Vezi programul</button></div>
+      <p class="muted">${nrAct(toata)}. Săli ocupate în fiecare interval, din ${sali}:</p>
+      <div class="ocup">${ORE.map((o, i) => `<div${i + 1 === slotAcum ? ' class="acum"' : ""}><span>${o}</span><span class="pista"><i style="width:${Math.min(100, (100 * pe[i]) / sali)}%"></i></span><b>${pe[i]}</b></div>`).join("")}</div></section>`;
+  }
+  const s = ORAR?.statistici, a = ORAR?.statistici_anterior, termen = TERMEN?.termen ? (TERMEN.deschis ? `Preferințele se pot completa până ${termenText(TERMEN.termen)}.` : "Termenul pentru preferințe a trecut.") : "";
+  $("vz").innerHTML = `${antetAcasa(esc(termen))}
+    <div class="acasa-2"><section id="a-rez"><div class="cap"><h3>De rezolvat</h3></div><div id="a-lista">${rezolvatHtml(deRezolvat())}</div></section>${program}</div>
+    ${s ? `<div class="cap"><h3>Orarul publicat</h3><button data-mergi="gen">Vezi toate cifrele</button></div><p class="muted" id="a-pub"></p>${cifre(s, a, true)}` : ""}
+    <section id="a-jur" hidden><div class="cap"><h3>Ultimele modificări</h3><button data-mergi="jur">Vezi jurnalul</button></div><ul class="ultimele"></ul></section>`;
+  legaAcasa();
+  const loc = $("a-jur"), cere = (p) => p.catch(() => null); // fără internet, restul paginii rămâne bun
+  const [v, j] = await Promise.all([cere(versiuni()), cere(citesteJurnalul(null, null))]);
+  if (!loc.isConnected) return;
+  const p = v?.find((x) => x.stare === "publicat");
+  if (p) { if ($("a-pub")) $("a-pub").textContent = `Publicat ultima dată: ${dataOra(p.publicat_la)}.`; $("a-lista").innerHTML = rezolvatHtml(deRezolvat(p.publicat_la)); legaAcasa(); }
+  if (j?.length) { loc.hidden = false; loc.querySelector("ul").innerHTML = j.slice(0, 5).map((x) => `<li><span class="muted">${esc(dataOra(x.la))}</span><span><b>${esc(FEL_JURNAL[x.actiune] || x.actiune)}</b> ${esc(x.descriere)}</span><span class="muted">${esc(x.autor)}</span></li>`).join(""); }
+}
+// pagina deschisă se împrospătează singură când se schimbă ora
+let oraAcasa = new Date().getHours();
+setInterval(() => { const h = new Date().getHours(); if (h === oraAcasa) return; oraAcasa = h; if (user && tab === "acasa" && !document.querySelector("dialog[open]")) vAcasa(); }, 30000);
 
 // ------------------------------------------------------------------ admin: programul unei zile, și pentru ecranul din hol
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1293,10 +1411,15 @@ function vPrefProf() {
 }
 
 // ------------------------------------------------------------------ profesor / student: orarul meu
-function vOrarMeu() {
+function oreleMele() {
   const R = ORAR.rezultat.filter((r) => r.zi);
+  if (user.rol === "profesor") return R.filter((r) => r.cadru_id === user.id);
+  const s = ix.stud.get(user.id), ins = ix.inscr.get(s.id) || new Set();
+  return R.filter((r) => r.semigrupe.includes(s.semigrupa_id) && (r.formatie_tip !== "inscrisi" || ins.has(ix.disc.get(r.disciplina_cod).id)));
+}
+function vOrarMeu() {
   if (user.rol === "profesor") {
-    const ale = R.filter((r) => r.cadru_id === user.id), m = materii(ale);
+    const ale = oreleMele(), m = materii(ale);
     const arata = (cod) => {
       const l = cod ? ale.filter((r) => r.disciplina_cod === cod) : ale;
       const c = ix.cadru.get(user.id), cel = [numeCadru(c), cod && l[0].disciplina].filter(Boolean).join(", ");
@@ -1310,7 +1433,7 @@ function vOrarMeu() {
     return;
   }
   const s = ix.stud.get(user.id), ins = ix.inscr.get(s.id) || new Set();
-  const l = R.filter((r) => r.semigrupe.includes(s.semigrupa_id) && (r.formatie_tip !== "inscrisi" || ins.has(ix.disc.get(r.disciplina_cod).id)));
+  const l = oreleMele();
   const extra = D.discipline.filter((d) => ins.has(d.id)), cine = `${s.prenume} ${s.nume}, semigrupa ${ix.sg.get(s.semigrupa_id).cod}`;
   $("vz").innerHTML = `<h2>Orarul meu</h2>
     <p class="muted">Semigrupa ${esc(ix.sg.get(s.semigrupa_id).cod)}${extra.length ? " · " + extra.map((d) => `${esc(d.nume)} (${d.tip === "optionala" ? "opțional" : "facultativ"})`).join(", ") : ""}</p>
