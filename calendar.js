@@ -1,17 +1,39 @@
 // Săptămânile semestrului (impară/pară) și exportul .ics pentru Google Calendar, Apple Calendar și Outlook.
-// Semestru: { inceput: "2027-02-22" (luni), saptamani: 14, vacanta_de_la, vacanta_pana_la }.
-// Săptămâna 1 este impară. O săptămână cu toate zilele de luni până vineri în vacanță nu se numără.
+// Semestru: { inceput: "2027-02-22" (luni), saptamani: 14, vacanta_de_la, vacanta_pana_la }, sau, când există structura anului,
+// { inceput, sfarsit, saptamani, cursuri: [perioade], libere: [perioade] }, calculat de semestrul().
+// Săptămâna 1 este impară. O săptămână fără nicio zi de curs de luni până vineri nu se numără.
 import { AN_UNIVERSITAR, SEMESTRU } from "./config.js";
+import { priveste } from "./structura.js";
 
 const ZI = 86400000;
 const zi = (iso) => Date.parse(iso + "T00:00:00Z"); // zilele se socotesc în UTC, ca schimbarea orei să nu încurce
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
-const inVacanta = (s, t) => !!s.vacanta_de_la && t >= zi(s.vacanta_de_la) && t <= zi(s.vacanta_pana_la);
+const cuprinde = (p, t) => t >= zi(p.de_la) && t <= zi(p.pana_la);
+const inVacanta = (s, t) => s.cursuri ? !s.cursuri.some((p) => cuprinde(p, t)) || s.libere.some((p) => cuprinde(p, t))
+  : !!s.vacanta_de_la && t >= zi(s.vacanta_de_la) && t <= zi(s.vacanta_pana_la);
+
+// Perioadele anului universitar curent care privesc utilizatorul; terminal = "licenta" sau "master" pentru anul în care se dă examenul final, altfel false
+export const perioade = (brut, terminal = false) => (brut?.structura || []).filter((p) => p.an === AN_UNIVERSITAR && priveste(p, terminal));
+
+// Datele semestrului: din structura anului, dacă are cursuri în semestrul cerut, altfel cele puse înainte în Setări
+export function semestrul(brut, terminal = false, nr = SEMESTRU) {
+  const l = perioade(brut, terminal), cursuri = l.filter((p) => p.fel === "cursuri" && p.semestru === nr);
+  if (!cursuri.length) return nr === SEMESTRU ? brut : null;
+  const prima = zi(cursuri.map((p) => p.de_la).sort()[0]), z = new Date(prima).getUTCDay();
+  const s = { ...brut, inceput: iso(prima + (z === 6 ? 2 : z === 0 ? 1 : 1 - z) * ZI), sfarsit: cursuri.map((p) => p.pana_la).sort().at(-1),
+    vacanta_de_la: null, vacanta_pana_la: null, cursuri, libere: l.filter((p) => p.fel === "vacanta" || p.fel === "liber") };
+  s.saptamani = saptamani(s).filter((w) => w.nr).length;
+  return s;
+}
+// true dacă ziua („2027-05-03”) cade în vacanță sau este liberă, în timpul semestrului
+export const eLibera = (s, t) => !!s?.inceput && inVacanta(s, zi(t));
+// perioadele în care cade ziua, cele mai scurte întâi (o zi liberă înaintea semestrului care o conține)
+export const perioadeLa = (l, t) => l.filter((p) => cuprinde(p, zi(t))).sort((a, b) => zi(a.pana_la) - zi(a.de_la) - zi(b.pana_la) + zi(b.de_la));
 
 // [{ luni, nr, paritate }]; nr lipsește la săptămânile de vacanță
 export function saptamani(s) {
   const out = [];
-  for (let t = zi(s.inceput), nr = 0; nr < s.saptamani; t += 7 * ZI) {
+  for (let t = zi(s.inceput), nr = 0; s.sfarsit ? t <= zi(s.sfarsit) : nr < s.saptamani; t += 7 * ZI) {
     const libera = [0, 1, 2, 3, 4].every((d) => inVacanta(s, t + d * ZI));
     out.push(libera ? { luni: t } : { luni: t, nr: ++nr, paritate: nr % 2 ? "impare" : "pare" });
   }

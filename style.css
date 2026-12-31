@@ -304,3 +304,12 @@ summary::marker{color:var(--cob-ink)}
 @keyframes inchide{from{transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}.aterizat{animation-duration:1.3s!important}}
 @media print{*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* structura anului universitar */
+.an-tab tr>td:first-child{box-shadow:inset 4px 0 0 var(--fc,var(--line));padding-left:14px}.an-tab tr.acum{background:var(--pale)}.an-tab .tag{margin-left:6px}.an-sapt{margin-top:12px}
+.f-cursuri{--fc:var(--mc)}.f-vacanta,.f-liber{--fc:var(--gold)}.f-sesiune{--fc:var(--cob-ink)}.f-restante{--fc:var(--mut)}.f-practica{--fc:var(--ms)}.f-finalizare{--fc:var(--ml)}.f-altele{--fc:var(--muted)}
+.an-rand{display:grid;grid-template-columns:170px minmax(160px,1fr) 150px 150px 180px auto;gap:10px;align-items:end;padding:10px 0 10px 14px;border-left:4px solid var(--fc,var(--line));margin-bottom:8px}.an-rand input,.an-rand select{width:100%}
+.an-rand.gresit{background:var(--pale);outline:2px solid var(--mut);outline-offset:4px;border-radius:4px}.an-sem{margin-bottom:8px}.an-sem .sect{margin-bottom:12px}
+.an-jos{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:24px;z-index:3}
+.resurse{list-style:none;padding:0;margin:12px 0}.resurse li{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.resurse b,.resurse .muted{display:block}.resurse .buton{gap:6px}
+@media(max-width:980px){.an-rand{grid-template-columns:1fr 1fr}.an-nume{grid-column:1/-1}.an-rand>button{justify-self:start}}

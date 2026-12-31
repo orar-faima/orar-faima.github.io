@@ -68,6 +68,8 @@ async function apelOptional(functie, argumente) {
 
 // ---------------------------------------------------------------- datele semestrului și linkul public (scriptul 08)
 export const seteazaSemestrul = (s) => apel("seteaza_semestrul", { p_inceput: s.inceput, p_saptamani: s.saptamani, p_vacanta_de_la: s.vacanta_de_la, p_vacanta_pana_la: s.vacanta_pana_la });
+// structura anului universitar (scriptul 14): înlocuiește toate perioadele unui an; întoarce setările, ca setari_semestru
+export const salveazaStructura = (perioade) => apel("salveaza_structura", { p_an: AN_UNIVERSITAR, p_perioade: perioade });
 export const seteazaLinkPublic = (pornit) => apel("seteaza_link_public", { p_pornit: pornit });
 // orarul publicat al unei grupe sau semigrupe, fără cont; null = linkurile sunt oprite sau codul nu există
 export const orarPublic = (cod) => apelOptional("orar_public", { p_cod: cod });

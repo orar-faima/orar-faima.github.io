@@ -11,6 +11,8 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `worker.js`, `generator.js` | generatorul, rulat în fundal în browser |
 | `diagonala.js` | caseta tăiată pe diagonală: săptămâni impare sus, pare jos |
 | `calendar.js` | săptămâna pară/impară și exportul în calendar (.ics) |
+| `structura.js` | structura anului: felurile de perioade, verificarea lor, exemplul UPB 2026–2027 și lista documentelor din „Resurse” |
+| `resurse/` | documentele care se pot deschide din aplicație (PDF-ul UPB cu structura anului) |
 | `sali.js` | sălile libere, gradul de ocupare al sălilor și orele pe zile ale cadrelor |
 | `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
 | `font/` | litera Archivo 6.0.2 (licență OFL, inclusă în dosar) |
@@ -53,3 +55,9 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - **Administrator**: ce este de rezolvat (`deRezolvat`), sălile ocupate azi sau în următoarea zi cu ore, cifrele orarului publicat, ultimele modificări din jurnal (după scriptul 12).
 - **Profesor** și **student**: ora care urmează, restul zilei și săptămâna pe scurt; profesorul vede și starea preferințelor.
 - Comparația cu anul trecut se ascunde din comutatorul „Compară cu anul trecut” (Acasă, Generare, Aspect sau Setări); alegerea se ține minte în browser.
+
+## Structura anului universitar (31.12.2026)
+
+- Fila **Structura anului** (`vAn` în `app.js`): administratorul scrie cursurile, vacanțele, zilele libere și sesiunile; profesorii și studenții doar le citesc. Cere scriptul 14.
+- Când semestrul are cel puțin o perioadă de cursuri, toată aplicația folosește structura (`semestrul` în `calendar.js`): săptămâna pară/impară, zilele libere, „Acasă”, „Programul zilei” și exportul în calendar. Altfel rămân valabile datele din Setări.
+- Un document nou se pune în `resurse/` și se adaugă în lista `RESURSE` din `structura.js`.
