@@ -13,6 +13,7 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `calendar.js` | săptămâna pară/impară și exportul în calendar (.ics) |
 | `sali.js` | sălile libere, gradul de ocupare al sălilor și orele pe zile ale cadrelor |
 | `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
+| `font/` | litera Archivo 6.0.2 (licență OFL, inclusă în dosar) |
 | `lib/exceljs.min.js` | biblioteca ExcelJS 4.4.0 (licență MIT), încărcată doar la prima descărcare |
 | `lib/qrcode.js` | biblioteca qrcode-generator 2.0.4 (licență MIT), pentru codurile QR |
 | `lib/supabase.js` | biblioteca oficială supabase-js 2.121.0 (licență MIT) |
@@ -38,3 +39,9 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - După orice modificare a fișierelor, `versiune.py` pune o versiune nouă în `index.html`, ca browserul să nu amestece fișiere vechi cu noi.
 - **Două orare alăturate** (Orar): doi profesori, două săli sau două grupe, cu „Mută aici” în intervalele libere. **Turul ghidat** pornește singur o singură dată pentru fiecare cont (semnul `tur_vazut` stă pe cont, în Supabase Auth); pașii lui sunt în constanta `TUR`.
 - **Lacătul** (panoul unei ore, ca administrator): ora blocată rămâne exact pe loc la o generare nouă; dacă ar încălca o regulă obligatorie, generatorul o mută și spune de ce. **Jurnalul** (fila Jurnal) este scris de baza de date. Amândouă cer scriptul 12.
+
+## Design (31.12.2026)
+
+- Culorile sunt în `:root`, la începutul fișierului `style.css`.
+- Meniul principal stă în antet (`#nav`), iar contul are un meniu separat (`#cont`): tur ghidat, schimbarea parolei, ieșire.
+- Când o oră este mutată, funcția `cuZbor` din `app.js` o arată plecând din locul vechi spre cel nou. Animațiile se opresc singure dacă în sistem este ales „Reducere mișcare”.

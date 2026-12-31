@@ -6,26 +6,28 @@
 <title>Orar FAIMA</title>
 <meta name="description" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
 <link rel="icon" href="img/faima.png">
-<link rel="stylesheet" href="style.css?v=f92cd86088">
-<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=f92cd86088","./config.js":"./config.js?v=f92cd86088","./date.js":"./date.js?v=f92cd86088","./diagonala.js":"./diagonala.js?v=f92cd86088","./excel.js":"./excel.js?v=f92cd86088","./generator.js":"./generator.js?v=f92cd86088","./mutare.js":"./mutare.js?v=f92cd86088","./sali.js":"./sali.js?v=f92cd86088"}}</script>
+<link rel="preload" href="font/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=508e541928">
+<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=508e541928","./config.js":"./config.js?v=508e541928","./date.js":"./date.js?v=508e541928","./diagonala.js":"./diagonala.js?v=508e541928","./excel.js":"./excel.js?v=508e541928","./generator.js":"./generator.js?v=508e541928","./mutare.js":"./mutare.js?v=508e541928","./sali.js":"./sali.js?v=508e541928"}}</script>
 <script>try{const t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
+<div class="demo">Versiune de test pe <b>date simulate</b>: nume, săli și orare sunt fictive.</div>
 <header class="bar">
   <div class="wrap bar-in">
-    <div class="brand"><span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span><span class="logo">Orar FAIMA</span><span class="sub">sem. 2 · 2026–2027</span></div>
-    <div class="who"><div class="who" id="who"></div><button id="tema" type="button"></button></div>
+    <div class="brand"><span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span><span class="nume"><span class="logo">Orar FAIMA</span><span class="sub">Semestrul 2, 2026–2027</span></span></div>
+    <div class="who"><button id="tema" type="button"></button><div class="who" id="who"></div></div>
   </div>
+  <div class="nav" id="nav"></div>
 </header>
-<div class="demo">Versiune de test pe <b>date simulate</b>: nume, săli și orare sunt fictive.</div>
 <main class="wrap" id="app"><p class="muted" id="incarc">Se încarcă datele…</p></main>
 <script src="lib/supabase.js"></script>
 <script>
-window.VERSIUNE="f92cd86088";
+window.VERSIUNE="508e541928";
 // dacă aplicația nu pornește (fișier lipsă sau vechi, fără internet), spune asta în loc să rămână la „Se încarcă”
 (function(){const spune=()=>{const p=document.getElementById("incarc");if(p&&!window.PORNITA)p.innerHTML='Aplicația nu a pornit. <button type="button" onclick="location.reload()">Reîncarcă pagina</button>'};
 addEventListener("error",spune,true);setTimeout(spune,15000)})();
 </script>
-<script type="module" src="app.js?v=f92cd86088"></script>
+<script type="module" src="app.js?v=508e541928"></script>
 </body>
 </html>
