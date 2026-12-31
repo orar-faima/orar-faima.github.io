@@ -225,3 +225,17 @@ dialog.parola{width:min(420px,calc(100vw - 24px))}dialog.parola form{display:fle
 /* căutarea publică */
 #l-public a{font-size:15px;color:var(--cob-ink)}.public .z-int th:first-child{width:22%}.public .z-int th:nth-child(2){width:14%}#z-ecran .z-int th:first-child{width:12%}#z-ecran .z-int th:nth-child(2){width:42%}
 #c-q{display:block}
+
+/* două orare alăturate */
+.doua{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:20px;align-items:start}.panou{min-width:0}.panou .filtru{flex:1 1 140px}.panou .filtru select{width:100%}
+@media screen and (min-width:761px){
+  body:has(.doua) #app{max-width:none}
+  .doua .week.orar{grid-template-columns:44px repeat(5,minmax(0,1fr))}.doua .slot{min-height:56px;padding:2px;gap:2px}.doua .act,.doua .dia{font-size:11.5px;line-height:1.25;overflow-wrap:break-word;hyphens:auto}.doua .slot>.act{padding:3px 5px}.doua .act .m{font-size:11px}.doua .cad{display:none}.doua .week .t{font-size:11px;padding:4px 1px}.doua .tag{font-size:10px;padding:0 3px}
+}
+.aici{min-height:26px;font-size:11.5px;line-height:1.2;padding:2px 4px;border:1px dashed var(--nou);background:light-dark(#e3f3e6,#17351f);color:var(--ink);border-radius:6px;margin-top:auto}.aici.comp{border-color:light-dark(#b08900,#e6c35c);background:light-dark(#fdf1bf,#4a3d0c)}.aici:hover{border-style:solid}
+@media screen and (max-width:760px){#u-doua{display:none}.aici{min-height:44px;font-size:14px;flex:1 1 100%}.panou .slot.gol:has(.aici){display:flex}}
+.aici-nu{margin:8px 0 0;font-size:14px}
+/* turul ghidat */
+#tur-loc{position:fixed;z-index:20;border-radius:10px;box-shadow:0 0 0 3px var(--gold),0 0 0 200vmax #000a;pointer-events:none}
+#tur{position:fixed;margin:0;width:min(360px,calc(100vw - 24px));border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0006}#tur::backdrop{background:none}#tur p{margin:8px 0 14px}#tur .row{justify-content:flex-end}#tur .row .muted{margin-inline-end:auto;font-size:14px}
+@media print{.aici{display:none}}

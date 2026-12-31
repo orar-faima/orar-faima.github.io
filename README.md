@@ -36,3 +36,4 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - **Aspect**: comutatoare ținute minte în browser (`localStorage`, cheia `aspect`); lista lor este constanta `ASPECT` din `app.js`.
 - **Orele de vârf** (Săli și încărcare): cât la sută din săli și din cadre sunt ocupate în fiecare interval.
 - După orice modificare a fișierelor, `versiune.py` pune o versiune nouă în `index.html`, ca browserul să nu amestece fișiere vechi cu noi.
+- **Două orare alăturate** (Orar): doi profesori, două săli sau două grupe, cu „Mută aici” în intervalele libere. **Turul ghidat** apare la prima deschidere, pe fiecare rol; pașii lui sunt în constanta `TUR`.
