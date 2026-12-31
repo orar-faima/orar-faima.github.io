@@ -8,4 +8,4 @@ export const SEMESTRU = 2;
 // scrie „date simulate” pe fișierele Excel și pe paginile printate; de pus pe false când intră datele reale
 export const DATE_SIMULATE = true;
 // adresa publicată a aplicației; din ea se fac linkurile și codurile QR pe grupă
-export const ADRESA_PUBLICA = "https://claudiaa18.github.io/orar_faima/";
+export const ADRESA_PUBLICA = "https://orar-faima.github.io/";
