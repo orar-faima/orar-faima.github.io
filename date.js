@@ -41,10 +41,12 @@ export function codInCurs() {
   try { const c = JSON.parse(sessionStorage.getItem(COD)); return c && Date.now() - c.la < 60 * MINUT ? c : null; } catch { return null; }
 }
 export function uitaCodul() { try { sessionStorage.removeItem(COD); } catch {} }
-export const esteContDeTest = (email) => /[@.]example\.(com|org|net)$/i.test(email.trim());
+const FARA_EMAIL = "Conturile de test nu au adrese de email reale. Intrați cu parola lor.";
+const esteContDeTest = (email) => /[@.]example\.(com|org|net)$/i.test(email.trim());
 export async function cereCod(email) {
   email = email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Scrieți adresa de email a contului.");
+  if (esteContDeTest(email)) throw new Error(FARA_EMAIL);
   if (!sb) throw new Error("Aplicația nu este încă legată la baza de date.");
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
   // un email fără cont primește același răspuns, ca nimeni să nu afle cine este înscris; la „security purposes” codul abia trimis e încă bun
@@ -64,15 +66,20 @@ export async function intraCuCod(email, cod) {
   if (error) throw new Error(/expired|invalid|otp/i.test(error.message) ? "Codul nu este corect sau a expirat." : mesaj(error));
   uitaCodul();
 }
-// cine a intrat cu un cod nu are o parolă de schimbat
-export async function intratCuParola() {
-  const { data } = await sb.auth.getSession();
+// Contul are o parolă aleasă de om? Semnul „are_parola” stă pe cont, în Supabase Auth; cine a intrat cu parola o are sigur.
+// Întoarce { email } dacă s-a intrat cu un cod și parola trebuie aleasă, altfel null.
+export async function trebuieParola() {
+  const { data } = await sb.auth.getSession(), u = data.session?.user;
+  if (!u || u.user_metadata?.are_parola) return null;
+  let cu = true;
   try {
     const t = JSON.parse(atob(data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return !t.amr || t.amr.some((x) => x.method === "password");
-  } catch { return true; }
+    cu = !t.amr || t.amr.some((x) => x.method === "password");
+  } catch {}
+  if (!cu) return { email: u.email };
+  sb.auth.updateUser({ data: { are_parola: true } }).catch(() => {}); // conturile cu parolă dinainte de acest semn
+  return null;
 }
-
 export async function autentifica(email, parola) {
   if (!sb) return { eroare: "Aplicația nu este încă legată la baza de date (lipsește cheia publică din config.js)." };
   if (!email.trim() || !parola) return { eroare: "Scrieți emailul și parola." };
@@ -94,17 +101,18 @@ export async function resetareInCurs() {
 export async function cereResetare(email) {
   email = email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Scrieți adresa de email a contului.");
-  if (esteContDeTest(email)) throw new Error("Conturile de test nu au adrese de email reale, deci nu pot primi linkul.");
+  if (esteContDeTest(email)) throw new Error(FARA_EMAIL);
   if (!sb) throw new Error("Aplicația nu este încă legată la baza de date.");
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: ADRESA_PUBLICA });
   if (!error) return email;
-  if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) throw new Error("S-au cerut prea multe emailuri. Căutați emailul primit deja sau încercați din nou peste o oră.");
+  if (/security purposes/i.test(error.message)) throw new Error("Tocmai s-a trimis un email. Așteptați un minut și încercați din nou.");
+  if (error.status === 429 || /rate limit/i.test(error.message)) throw new Error("S-au cerut prea multe emailuri. Căutați emailul primit deja sau încercați din nou peste o oră.");
   if (/fetch|network|load failed/i.test(error.message)) throw new Error(mesaj(error));
   throw new Error("Emailul nu a putut fi trimis. Scrieți administratorului orarului, care vă poate da o parolă nouă.");
 }
 export async function puneParolaNoua(noua) {
-  const { error } = await sb.auth.updateUser({ password: noua });
-  if (error) throw new Error(/session|jwt|refresh token/i.test(error.message) ? "Linkul a expirat. Cereți altul." : mesaj(error));
+  const { error } = await sb.auth.updateUser({ password: noua, data: { are_parola: true } });
+  if (error) throw new Error(/session|jwt|refresh token/i.test(error.message) ? "Sesiunea a expirat. Cereți un cod sau un link nou." : mesaj(error));
   semn(false);
   try { await sb.auth.signOut({ scope: "others" }); } catch {} // cine era intrat cu parola veche pe alt dispozitiv este scos
 }
