@@ -17,6 +17,7 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
 | `font/` | litera Archivo 6.0.2 (licență OFL, inclusă în dosar) |
 | `cifre.js` | cifrele orarului scrise simplu: procente și comparații cu anul trecut |
+| `intrare.js` | desenul animat de pe pagina de intrare |
 | `lib/exceljs.min.js` | biblioteca ExcelJS 4.4.0 (licență MIT), încărcată doar la prima descărcare |
 | `lib/qrcode.js` | biblioteca qrcode-generator 2.0.4 (licență MIT), pentru codurile QR |
 | `lib/supabase.js` | biblioteca oficială supabase-js 2.121.0 (licență MIT) |

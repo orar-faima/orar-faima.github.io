@@ -3,6 +3,7 @@ import { esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarc
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { saptamanaCurenta, saptamani, descarcaIcs, semestrul, perioade, perioadeLa, eLibera } from "./calendar.js";
 import { FELURI_PERIOADA, PENTRU, RESURSE, EXEMPLU as EXEMPLU_AN, greseala } from "./structura.js";
+import { desen, anima } from "./intrare.js";
 import { ADRESA_PUBLICA, AN_UNIVERSITAR, SEMESTRU } from "./config.js";
 import { cifreSimple, cuCat, fataDe, procent, STARE } from "./cifre.js";
 import { saliLibere, incarcareSali, incarcareCadre, dotariPosibile, zileIncarcate, saliInlocuitoare, LIMITE, activitatiIncarcate, harta } from "./sali.js";
@@ -330,15 +331,6 @@ function fereastraParola() {
 }
 
 // o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
-// Orarul de pe prima pagină, doar căsuțe colorate: se așază, apoi una singură se mută, ca în generator. C curs, S seminar, L laborator, P proiect
-const EXEMPLU = ["CSL..", "SC.LC", "L.CSS", "PL.C.", "..L..", "....."];
-function foaie() {
-  const loc = (z, i) => `grid-column:${z};grid-row:${i + 1}`;
-  return `<div class="foaie" aria-hidden="true">${ZILE.map((z, i) => `<em style="${loc(i + 1, 0)}">${z.slice(0, 2)}</em>`).join("")}
-    ${EXEMPLU.map((rand, i) => [...rand].map((t, z) => `<u style="${loc(z + 1, i + 1)}"></u>${t === "." ? "" : `<i class="${t}" style="${loc(z + 1, i + 1)};--k:${i * 2 + z}"></i>`}`).join("")).join("")}
-    <s style="${loc(5, 6)}"></s><i class="S muta" style="${loc(3, 2)}"></i></div>`;
-}
-
 function login(eroare = "") {
   $("who").innerHTML = $("nav").innerHTML = "";
   document.body.classList.add("acasa");
@@ -350,7 +342,8 @@ function login(eroare = "") {
   $("app").innerHTML = `
   <section class="hero"><div class="wrap hero-in">
     <div class="hero-txt">
-      <h1>Orarul facultății</h1>
+      <span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span>
+      <h1>Orar FAIMA</h1>
       <form id="f-login" novalidate>
         <label for="l-email">Email</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
@@ -362,8 +355,9 @@ function login(eroare = "") {
       <div class="row test"><span>Conturi de test:</span>${exemple.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}" title="${esc(e)}">${r}</button>`).join("")}</div>
       <p id="l-public" hidden><a href="?cauta">Caută o materie sau un profesor, fără cont</a></p>
     </div>
-    ${foaie()}
+    ${desen(ZILE)}
   </div></section>`;
+  anima(document.querySelector(".foaie"));
   document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => { $("l-email").value = b.dataset.e; $("l-err").textContent = ""; $("l-parola").focus(); }));
   programPublic().then((p) => { if (p && $("l-public")) $("l-public").hidden = false; }).catch(() => {}); // linkul apare doar când căutarea e pornită
   $("l-uitat").onclick = (e) => { e.preventDefault(); $("l-err").textContent = "Scrieți administratorului orarului, care vă poate da o parolă nouă."; };

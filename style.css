@@ -125,6 +125,10 @@ body.acasa main.wrap{max-width:none;padding:0}
 body.acasa{display:flex;flex-direction:column;min-height:100svh}body.acasa main.wrap{flex:1;width:100%;display:grid}
 .hero{background:var(--cob);color:#fff;overflow:clip;margin-top:-1px;display:grid;align-items:center}
 .hero-in{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:clamp(32px,6vw,88px);align-items:center;width:100%}
+/* pe pagina de intrare sigla și titlul stau deasupra formularului; în antet rămâne doar butonul pentru modul întunecat */
+body.acasa .brand{display:none}body.acasa .bar-in{justify-content:flex-end}
+.hero .seal{width:132px;height:132px;margin-bottom:20px}.hero .seal img{width:114px}
+@media(max-width:980px){.hero .seal{width:104px;height:104px;margin-bottom:14px}.hero .seal img{width:90px}}
 .hero-txt{padding-block:32px}.hero h1{font-size:clamp(32px,3.6vw,42px);font-stretch:112%;letter-spacing:-.02em;margin-bottom:24px}
 #f-login{display:grid;gap:6px}#f-login label{font-size:14px;font-weight:550}#f-login input{width:100%;border-color:transparent;min-height:48px;font-size:16px;margin-bottom:8px}#f-login .row{gap:18px;margin-top:6px}
 .hero a{color:#fff;text-underline-offset:3px}.hero a:hover{text-decoration-thickness:2px}
@@ -134,12 +138,7 @@ body.acasa{display:flex;flex-direction:column;min-height:100svh}body.acasa main.
 .foaie{--g:8px;--h:clamp(40px,6.4vh,58px);align-self:center;margin-block:32px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto repeat(6,var(--h));gap:var(--g);background:#ffffff1a;padding:18px;border-radius:16px}
 .foaie em{font-style:normal;font-size:15px;opacity:.85;text-align:center;padding-bottom:2px}
 .foaie u{background:#ffffff14;border-radius:7px}
-.foaie i{border-radius:7px;background:#fff;animation:asaza .4s var(--ies) calc(var(--k)*45ms) backwards}.foaie i.S{background:#F2C811}.foaie i.L{background:#f0a9bd}.foaie i.P{background:#e9d3b0}
-.foaie i.muta{z-index:1;box-shadow:0 0 0 3px var(--cob),0 0 0 6px #fff;animation:mutata 2.3s cubic-bezier(.5,0,.2,1) backwards}
-.foaie s{border-radius:7px;border:2px dashed #ffffff80;animation:ramane 2.3s backwards}
-@keyframes asaza{from{opacity:0;transform:translateY(-14px)}}
-@keyframes mutata{0%{opacity:0;box-shadow:none;transform:translate(calc(200% + 2*var(--g)),calc(400% + 4*var(--g) - 14px))}18%,48%{opacity:1;box-shadow:none;transform:translate(calc(200% + 2*var(--g)),calc(400% + 4*var(--g)))}58%{box-shadow:0 14px 24px #2a0a1555;transform:translate(calc(200% + 2*var(--g)),calc(400% + 4*var(--g))) scale(1.06)}92%{box-shadow:0 14px 24px #2a0a1555;transform:scale(1.06)}}
-@keyframes ramane{0%,55%{opacity:0}}
+.foaie i{border-radius:7px;background:#fff;position:relative;cursor:pointer}@media(hover:hover){.foaie i{transition:filter .15s}.foaie i:hover{filter:brightness(1.08)}}.foaie i.S{background:#F2C811}.foaie i.L{background:#f0a9bd}.foaie i.P{background:#e9d3b0}
 .culori{display:flex;flex-wrap:wrap;gap:4px 14px}.culori>span{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:980px){.hero-in{grid-template-columns:minmax(0,1fr);gap:0}.hero-txt{padding-bottom:32px}.foaie{--g:5px;--h:26px;margin-block:0 32px;padding:12px}.foaie em{font-size:13px}}
 .hero .err{color:#ffd98a}
