@@ -125,7 +125,7 @@ body.acasa main.wrap{max-width:none;padding:0}
 body.acasa{display:flex;flex-direction:column;min-height:100svh}body.acasa main.wrap{flex:1;width:100%;display:grid}
 .hero{background:var(--cob);color:#fff;overflow:clip;margin-top:-1px;display:grid;align-items:center}
 .hero-in{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:clamp(32px,6vw,88px);align-items:center;width:100%}
-.hero-txt{padding-block:32px}
+.hero-txt{padding-block:32px}.hero h1{font-size:clamp(32px,3.6vw,42px);font-stretch:112%;letter-spacing:-.02em;margin-bottom:24px}
 #f-login{display:grid;gap:6px}#f-login label{font-size:14px;font-weight:550}#f-login input{width:100%;border-color:transparent;min-height:48px;font-size:16px;margin-bottom:8px}#f-login .row{gap:18px;margin-top:6px}
 .hero a{color:#fff;text-underline-offset:3px}.hero a:hover{text-decoration-thickness:2px}
 .hero button.pri{background:var(--gold);border-color:var(--gold)!important;color:#2b0b15;font-weight:650;min-height:48px;padding:0 26px;font-size:16px}.hero button.pri:not(:disabled):hover{background:#ffd93d}

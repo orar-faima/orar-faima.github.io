@@ -350,7 +350,7 @@ function login(eroare = "") {
   $("app").innerHTML = `
   <section class="hero"><div class="wrap hero-in">
     <div class="hero-txt">
-      <h1 class="sr">Intrare în cont</h1>
+      <h1>Orarul facultății</h1>
       <form id="f-login" novalidate>
         <label for="l-email">Email</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
