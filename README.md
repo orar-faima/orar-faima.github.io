@@ -13,6 +13,7 @@ Site static (HTML + JS, fără build), pentru GitHub Pages. Datele se citesc abi
 | `calendar.js` | săptămâna pară/impară și exportul în calendar (.ics) |
 | `structura.js` | structura anului: felurile de perioade, verificarea lor, exemplul UPB 2026–2027 și lista documentelor din „Resurse” |
 | `resurse/` | documentele care se pot deschide din aplicație (PDF-ul UPB cu structura anului) |
+| `gestiune.js` | fila „Date”: ce tabele și ce câmpuri poate schimba administratorul, formularele și ștergerea |
 | `sali.js` | sălile libere, gradul de ocupare al sălilor și orele pe zile ale cadrelor |
 | `excel.js` | descărcarea în Excel (ce se vede pe ecran sau orarul complet) |
 | `font/` | litera Archivo 6.0.2 (licență OFL, inclusă în dosar) |
@@ -62,3 +63,10 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - Fila **Structura anului** (`vAn` în `app.js`): administratorul scrie cursurile, vacanțele, zilele libere și sesiunile; profesorii și studenții doar le citesc. Cere scriptul 14.
 - Când semestrul are cel puțin o perioadă de cursuri, toată aplicația folosește structura (`semestrul` în `calendar.js`): săptămâna pară/impară, zilele libere, „Acasă”, „Programul zilei” și exportul în calendar. Altfel rămân valabile datele din Setări.
 - Un document nou se pune în `resurse/` și se adaugă în lista `RESURSE` din `structura.js`.
+
+## Gestionarea datelor (01.01.2027)
+
+- Fila **Date** (`gestiune.js`): administratorul vede, caută, adaugă, modifică și șterge activități, discipline, cadre, studenți, departamente, specializări, serii, grupe, semigrupe, săli, clădiri și dotări. Cere scriptul 18; fără el, datele se pot doar vedea.
+- Regulile sunt în bază: un rând folosit în altă parte nu se poate șterge, iar fiecare schimbare apare în Jurnal, cu valorile dinainte și de după.
+- După o salvare, pagina spune dacă orarul publicat nu mai respectă o regulă. O ciornă nepublicată se pierde, fiindcă a fost făcută cu datele vechi.
+- Un câmp nou se adaugă în constanta `TABELE` din `gestiune.js` și în `privat.coloane_gestiune` din scriptul 18.

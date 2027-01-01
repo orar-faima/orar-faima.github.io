@@ -176,3 +176,14 @@ export async function versiune(id) {
 }
 // baza verifică din nou regulile obligatorii, cu datele și preferințele de acum
 export async function republica(id) { await apel("publica_versiune", { p_versiune: id }); }
+
+// ---------------------------------------------------------------- gestionarea datelor (scriptul 18); doar administratorul
+// listele care nu vin cu incarca_date; pornit = false cât timp scriptul 18 nu a fost rulat, iar datele se pot doar vedea
+export async function nomenclatoare() {
+  const [dotari, departamente, proba] = await Promise.all([sb.from("dotari").select("id,cod").then(verifica), sb.from("departamente").select("id,cod,nume").then(verifica),
+    apelOptional("folosiri_rand", { p_tabel: "dotari", p_id: 0 })]);
+  return { dotari, departamente, pornit: !!proba };
+}
+export const folosiriRand = (tabel, id) => apel("folosiri_rand", { p_tabel: tabel, p_id: id });
+export const salveazaRand = (tabel, id, date) => apel("salveaza_rand", { p_tabel: tabel, p_id: id, p_date: date }); // id null = rând nou
+export const stergeRand = (tabel, id) => apel("sterge_rand", { p_tabel: tabel, p_id: id });

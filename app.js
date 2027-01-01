@@ -1,5 +1,6 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { parolaInitiala, emailulContului, cereResetare, puneParolaNoua, renuntaLaResetare, resetareInCurs, esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL } from "./date.js";
+import { parolaInitiala, emailulContului, cereResetare, puneParolaNoua, renuntaLaResetare, resetareInCurs, esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL, nomenclatoare, folosiriRand, salveazaRand, stergeRand } from "./date.js";
+import { paginaDate, uitaDate } from "./gestiune.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { saptamanaCurenta, saptamani, descarcaIcs, semestrul, perioade, perioadeLa, eLibera } from "./calendar.js";
 import { FELURI_PERIOADA, PENTRU, RESURSE, EXEMPLU as EXEMPLU_AN, greseala } from "./structura.js";
@@ -47,7 +48,7 @@ async function porneste() {
   D = r.date; PREF_LA = r.prefActualizate; TERMEN = r.termen; BRUT = r.semestru; BLOCATE = r.blocate;
   ORAR = r.orar;
   const c = r.cont;
-  indexeaza();
+  indexeaza(); curataFiltrul();
   user = c.rol === "admin" ? { rol: "admin" } : c.rol === "profesor" ? { rol: "profesor", id: c.cadru_id }
     : { rol: "student", id: D.studenti[0].nr_matricol };
   terminal = anTerminal(); puneSem(BRUT);
@@ -59,7 +60,7 @@ async function porneste() {
 async function iesi() {
   await iesire();
   inchideSertar(false); $("nav").innerHTML = ""; locFila = null;
-  D = ORAR = TERMEN = SEM = BRUT = structNoua = user = tab = ultim = vazut = ciorna = null; pasi = []; refa = [];
+  uitaDate(); D = ORAR = TERMEN = SEM = BRUT = structNoua = user = tab = ultim = vazut = ciorna = null; pasi = []; refa = [];
   login();
 }
 
@@ -88,15 +89,15 @@ function deseneaza() {
   inchideSertar(false);
   deseneazaFilele(true);
   $("app").innerHTML = `<section id="vz"></section>`;
-  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "acasa" && tab !== "gen" && tab !== "jur" && tab !== "set" && tab !== "an" && tab !== "pref" && tab !== "mypref") {
+  if (!ORAR && !((ultim || vazut || tab === "ist") && user.rol === "admin") && tab !== "acasa" && tab !== "gen" && tab !== "jur" && tab !== "date" && tab !== "set" && tab !== "an" && tab !== "pref" && tab !== "mypref") {
     $("vz").innerHTML = `<h2>Orarul nu este încă publicat</h2><p class="muted">Va apărea aici imediat ce îl publică administratorul.</p>`;
     return;
   }
-  ({ acasa: vAcasa, orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, mod: vModificari, zi: vZi, sali: vSali, ist: vIstoric, jur: vJurnal, an: vAn, set: vSetari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
+  ({ acasa: vAcasa, orar: vAdminOrar, gen: vGenerare, pref: vPrefAdmin, date: vDate, mod: vModificari, zi: vZi, sali: vSali, ist: vIstoric, jur: vJurnal, an: vAn, set: vSetari, mypref: vPrefProf, orarmeu: vOrarMeu })[tab]();
 }
 // Filele din antet; se refac și singure, când se ascunde comparația cu anul trecut.
 function deseneazaFilele(alunecand = false) {
-  const tabs = user.rol === "admin" ? [["acasa", "Acasă"], ["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ...(AFIS.anterior ? [["mod", "Modificări"]] : []), ["zi", "Programul zilei"], ["sali", "Săli și încărcare"], ["ist", "Istoric"], ["jur", "Jurnal"], ["an", "Structura anului"], ["set", "Setări"]]
+  const tabs = user.rol === "admin" ? [["acasa", "Acasă"], ["orar", "Orar"], ["gen", "Generare"], ["pref", "Preferințe cadre"], ["date", "Date"], ...(AFIS.anterior ? [["mod", "Modificări"]] : []), ["zi", "Programul zilei"], ["sali", "Săli și încărcare"], ["ist", "Istoric"], ["jur", "Jurnal"], ["an", "Structura anului"], ["set", "Setări"]]
     : user.rol === "profesor" ? [["acasa", "Acasă"], ["mypref", "Preferințele mele"], ["orarmeu", "Orarul meu"], ["an", "Structura anului"]] : [["acasa", "Acasă"], ["orarmeu", "Orarul meu"], ["an", "Structura anului"]];
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   $("nav").innerHTML = `<div class="tabs wrap" role="tablist">${tabs.map(([k, v]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}<i class="ind" aria-hidden="true"></i></div>`;
@@ -244,6 +245,7 @@ const TUR = {
     ["#vz .filtre", "Alegeți ce orar vedeți", "Pe serie, grupă sau semigrupă, pe cadru didactic, pe materie ori pe sală. „Toate” arată orarul integral."],
     ["#vz .act", "Mutați o oră", "Apăsați pe o oră: apar detaliile și locurile libere. Mutarea intră întâi într-o ciornă, pe care o publicați când sunteți gata."],
     ["#vz .unelte", "Printați sau descărcați", "Printare pe A4, Excel pentru ce vedeți acum sau pentru tot orarul. „Aspect” schimbă felul în care arată grila."],
+    ['[data-t="date"]', "Țineți datele la zi", "Profesori, studenți, săli, discipline și activități: le adăugați, le modificați sau le ștergeți de aici."],
     ['[data-t="gen"]', "Generați orarul", "Aici se face orarul nou, pornind de la cel de anul trecut și de la preferințele cadrelor."]]],
   profesor: ["mypref", [
     ["#vz .pal", "Alegeți o culoare", "Verde = prefer, portocaliu = mai degrabă nu, roșu = indisponibil. Apoi apăsați pe intervalele din calendar."],
@@ -1165,6 +1167,10 @@ function deRezolvat(publicatLa) {
     const nepl = ORAR.rezultat.filter((r) => !r.zi).length;
     if (nepl) out.push([nepl, cate(nepl, "activitate fără loc în orar", "activități fără loc în orar"), "gen"]);
   }
+  if (ORAR) {
+    const puse = new Set(ORAR.rezultat.map((r) => r.activitate_id)), noi = D.activitati.filter((a) => !puse.has(a.id)).length;
+    if (noi) out.push([noi, cate(noi, "activitate nouă, care nu este încă în orar", "activități noi, care nu sunt încă în orar"), "gen"]);
+  }
   const lipsa = D.cadre_didactice.filter((c) => !PREF_LA[c.id] && !are.has(c.id)).length;
   if (lipsa) out.push([lipsa, cate(lipsa, "cadru didactic nu și-a completat preferințele", "cadre didactice nu și-au completat preferințele"), "pref", ' data-lipsa="1"']);
   const dupa = publicatLa ? Object.values(PREF_LA).filter((p) => p.iso > publicatLa).length : 0;
@@ -1370,9 +1376,36 @@ function comparatie(vechi, v) {
     : `<p class="muted">Sunt identice: aceleași ore și aceleași săli.</p>`}`;
 }
 
+// ------------------------------------------------------------------ admin: datele orarului (pagina este în gestiune.js)
+function vDate(mesaj = "") {
+  return paginaDate({ D, semestru: SEMESTRU, esc, unde: $("vz"), nomenclatoare, folosiri: folosiriRand, salveaza: salveazaRand, sterge: stergeRand,
+    ciorna: () => !!ultim, ocupat: () => sePublica || seGenereaza,
+    dupa: async (text) => {
+      if (!user) return;
+      let plus = "";
+      ultim = vazut = doua = avarie = cauta = null; pasi = []; refa = []; // făcute cu datele vechi
+      try {
+        const r = await incarca();
+        if (!user) return;
+        if (!r.cont) throw new Error("Sesiunea a expirat. Ieșiți și intrați din nou în cont.");
+        D = r.date; ORAR = r.orar; PREF_LA = r.prefActualizate; TERMEN = r.termen; puneSem(r.semestru); BLOCATE = r.blocate; indexeaza(); curataFiltrul();
+      } catch (err) { plus = `<div class="note">Datele sunt salvate, dar pagina nu s-a putut reîncărca: ${esc(err.message)} Reîncărcați pagina.</div>`; }
+      if (tab === "date") await vDate(text + plus);
+    } }, mesaj);
+}
+// după o ștergere, filtrele din Orar nu pot rămâne pe ceva care nu mai există
+function curataFiltrul() {
+  const are = (l, id) => !id || l.some((x) => x.id === +id), f = filtru;
+  if (!are(D.serii, f.serie) || !are(D.grupe, f.grupa) || !are(D.semigrupe, f.semigrupa)) { f.serie = String(D.serii[0]?.id ?? ""); f.grupa = f.semigrupa = ""; }
+  if (!are(D.cadre_didactice, f.cadru)) f.cadru = "";
+  if (f.disciplina && !ix.disc.has(f.disciplina)) f.disciplina = "";
+  if (!are(D.cladiri, f.cladire)) f.cladire = "";
+  if (f.sala && !D.sali.some((x) => x.cod === f.sala)) f.sala = "";
+}
+
 // ------------------------------------------------------------------ admin: jurnalul (scris de baza de date, aici doar se citește)
-const FEL_JURNAL = { publicare: "Publicare", revenire: "Revenire", blocare: "Blocare", deblocare: "Deblocare", preferinte: "Preferințe", setare: "Setare", stergere: "Ștergere" };
-const FILTRE_JURNAL = [["", "Toate"], ["publicare,revenire,stergere", "Orar publicat"], ["blocare,deblocare", "Ore blocate"], ["preferinte", "Preferințe"], ["setare", "Setări"]];
+const FEL_JURNAL = { publicare: "Publicare", revenire: "Revenire", blocare: "Blocare", deblocare: "Deblocare", preferinte: "Preferințe", setare: "Setare", date: "Date", stergere: "Ștergere" };
+const FILTRE_JURNAL = [["", "Toate"], ["publicare,revenire,stergere", "Orar publicat"], ["blocare,deblocare", "Ore blocate"], ["preferinte", "Preferințe"], ["setare", "Setări"], ["date", "Date"]];
 let filtruJurnal = "";
 async function vJurnal() {
   $("vz").innerHTML = `<h2>Jurnalul de modificări</h2>
@@ -1389,7 +1422,7 @@ async function vJurnal() {
     try { l = await citesteJurnalul(ultimul, fel || null); } catch (err) { if (vz.isConnected) { $("j-st").textContent = err.message; $("j-mai").disabled = false; } return; }
     if (!vz.isConnected) return;
     if (!l) { $("j-st").textContent = "Jurnalul nu este încă pornit: rulați în Supabase scriptul 12_ore_blocate_si_jurnal.sql."; return; }
-    vz.tBodies[0].insertAdjacentHTML("beforeend", l.map((x) => `<tr><td>${esc(dataOra(x.la))}</td><td>${esc(x.autor)}</td><td>${esc(FEL_JURNAL[x.actiune] || x.actiune)}</td><td>${esc(x.descriere)}${x.ore.length ? `<details><summary>${x.ore.length === 1 ? x.actiune === "setare" ? "Vezi perioada schimbată" : "Vezi ora schimbată" : x.actiune === "setare" ? "Vezi perioadele schimbate" : "Vezi orele schimbate"}</summary><ul>${x.ore.map((o) => `<li><b>${esc(o.activitate)}</b><br>${esc(o.inainte)} → ${esc(o.dupa)}</li>`).join("")}</ul></details>` : ""}</td></tr>`).join(""));
+    vz.tBodies[0].insertAdjacentHTML("beforeend", l.map((x) => `<tr><td>${esc(dataOra(x.la))}</td><td>${esc(x.autor)}</td><td>${esc(FEL_JURNAL[x.actiune] || x.actiune)}</td><td>${esc(x.descriere)}${x.ore.length ? `<details><summary>${x.actiune === "date" ? "Vezi ce s-a schimbat" : x.ore.length === 1 ? x.actiune === "setare" ? "Vezi perioada schimbată" : "Vezi ora schimbată" : x.actiune === "setare" ? "Vezi perioadele schimbate" : "Vezi orele schimbate"}</summary><ul>${x.ore.map((o) => `<li><b>${esc(o.activitate)}</b><br>${esc(o.inainte)} → ${esc(o.dupa)}</li>`).join("")}</ul></details>` : ""}</td></tr>`).join(""));
     if (l.length) ultimul = l[l.length - 1].id;
     vz.hidden = !vz.tBodies[0].rows.length; $("j-st").textContent = vz.hidden ? "Nicio modificare notată încă." : "";
     $("j-mai").hidden = l.length < PAGINA_JURNAL; $("j-mai").disabled = false;
