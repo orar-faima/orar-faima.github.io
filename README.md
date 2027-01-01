@@ -66,7 +66,7 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 
 ## Gestionarea datelor (01.01.2027)
 
-- Fila **Date** (`gestiune.js`): administratorul vede, caută, adaugă, modifică și șterge activități, discipline, cadre, studenți, departamente, specializări, serii, grupe, semigrupe, săli, clădiri și dotări. Cere scriptul 18; fără el, datele se pot doar vedea.
+- Fila **Date** (`gestiune.js`): administratorul vede, caută, adaugă, modifică și șterge activități, discipline, cadre, studenți, departamente, specializări, serii, grupe, semigrupe, săli, clădiri și dotări. Cere scriptul 17; fără el, datele se pot doar vedea.
 - Regulile sunt în bază: un rând folosit în altă parte nu se poate șterge, iar fiecare schimbare apare în Jurnal, cu valorile dinainte și de după.
 - După o salvare, pagina spune dacă orarul publicat nu mai respectă o regulă. O ciornă nepublicată se pierde, fiindcă a fost făcută cu datele vechi.
-- Un câmp nou se adaugă în constanta `TABELE` din `gestiune.js` și în `privat.coloane_gestiune` din scriptul 18.
+- Un câmp nou se adaugă în constanta `TABELE` din `gestiune.js` și în `privat.coloane_gestiune` din scriptul 17.

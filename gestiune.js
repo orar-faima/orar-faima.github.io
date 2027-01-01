@@ -1,5 +1,5 @@
 // Fila „Date” a administratorului: vizualizare, adăugare, modificare și ștergere pentru datele orarului.
-// Aici sunt doar descrierea tabelelor și pagina; regulile (cine are voie, ce nu se poate șterge) sunt în bază, în scriptul 18.
+// Aici sunt doar descrierea tabelelor și pagina; regulile (cine are voie, ce nu se poate șterge) sunt în bază, în scriptul 17.
 
 const faraSemne = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const cate = (n, unu, multe) => (n === 1 ? unu : `${n}${n % 100 >= 20 || (n && n % 100 === 0) ? " de" : ""} ${multe}`);
@@ -150,7 +150,7 @@ export const uitaDate = () => { N = null; tabel = "activitati"; cautat = ""; ara
 function deseneaza(ctx, mesaj = "") {
   const T = TABELE[tabel], vz = ctx.unde, pot = N.pornit;
   vz.innerHTML = `<h2>Datele orarului</h2>
-    ${pot ? "" : `<div class="note">Deocamdată datele se pot doar vedea. Ca să le puteți adăuga, modifica și șterge, rulați în Supabase scriptul 18_gestionarea_datelor.sql.</div>`}
+    ${pot ? "" : `<div class="note">Deocamdată datele se pot doar vedea. Ca să le puteți adăuga, modifica și șterge, rulați în Supabase scriptul 17_gestionarea_datelor.sql.</div>`}
     <div class="gest"><nav class="gest-nav" aria-label="Ce date vedeți">${GRUPURI.map((g) => `<div><h3>${g}</h3>${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<button data-tab="${k}"${k === tabel ? ' aria-current="true"' : ""}><span>${t.titlu}</span><span class="nr">${randuriDin(k).length}</span></button>`).join("")}</div>`).join("")}</nav>
     <label class="filtru gest-ales"><span>Ce date vedeți</span><select id="q-tabel">${GRUPURI.map((g) => `<optgroup label="${g}">${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<option value="${k}"${k === tabel ? " selected" : ""}>${t.titlu} (${randuriDin(k).length})</option>`).join("")}</optgroup>`).join("")}</select></label>
     <section class="gest-corp"><div class="cap"><h3 id="q-titlu" tabindex="-1">${T.titlu}</h3>${pot ? `<button class="pri" id="q-nou">${T.adauga}</button>` : ""}</div>
