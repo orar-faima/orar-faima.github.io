@@ -1,5 +1,12 @@
 // Stratul de date: singurul fișier care vorbește cu Supabase (conturi, citiri, salvări).
-import { SUPABASE_URL, SUPABASE_CHEIE_PUBLICA, AN_UNIVERSITAR, SEMESTRU } from "./config.js";
+import { ADRESA_PUBLICA, SUPABASE_URL, SUPABASE_CHEIE_PUBLICA, AN_UNIVERSITAR, SEMESTRU } from "./config.js";
+
+// Linkul din emailul de resetare aduce înapoi în aplicație cu #…&type=recovery sau, dacă e expirat ori folosit, cu #error=…
+// Se citește înainte de createClient, care golește adresa.
+const DIN_LINK = new URLSearchParams(location.hash.slice(1));
+const SEMN = "parola-noua"; // ține pagina de parolă nouă și după o reîncărcare
+const semn = (v) => { try { v ? sessionStorage.setItem(SEMN, "1") : sessionStorage.removeItem(SEMN); } catch {} };
+const areSemn = () => { try { return !!sessionStorage.getItem(SEMN); } catch { return false; } };
 
 const sb = SUPABASE_CHEIE_PUBLICA ? window.supabase.createClient(SUPABASE_URL, SUPABASE_CHEIE_PUBLICA) : null;
 
@@ -27,12 +34,48 @@ export async function esteConectat() {
   return !!data.session;
 }
 
+let tastata = null; // parola cu care s-a intrat acum, doar în memorie: unele setări Supabase o cer la schimbare
 export async function autentifica(email, parola) {
   if (!sb) return { eroare: "Aplicația nu este încă legată la baza de date (lipsește cheia publică din config.js)." };
   if (!email.trim() || !parola) return { eroare: "Scrieți emailul și parola." };
   const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: parola });
+  tastata = error ? null : parola;
   return error ? { eroare: mesaj(error) } : {};
 }
+
+// ---- „Am uitat parola”
+// null = nu se vine dintr-un link de resetare; { email } = se poate pune parola nouă; { gresit } = link expirat sau folosit
+export async function resetareInCurs() {
+  const gresit = DIN_LINK.has("error") || DIN_LINK.has("error_code"), nou = DIN_LINK.get("type") === "recovery";
+  if (!sb || (!gresit && !nou && !areSemn())) return null;
+  const { data } = await sb.auth.getSession(); // așteaptă și citirea linkului de către Supabase
+  if (gresit || nou) history.replaceState(null, "", location.pathname);
+  if (gresit || !data.session) { semn(false); return gresit || nou ? { gresit: true } : null; }
+  semn(true);
+  return { email: data.session.user.email };
+}
+export async function cereResetare(email) {
+  email = email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Scrieți adresa de email a contului.");
+  if (/[@.]example\.(com|org|net)$/.test(email)) throw new Error("Conturile de test nu au adrese de email reale, deci nu pot primi linkul.");
+  if (!sb) throw new Error("Aplicația nu este încă legată la baza de date.");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: ADRESA_PUBLICA });
+  if (!error) return email;
+  if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) throw new Error("S-au cerut prea multe emailuri. Căutați emailul primit deja sau încercați din nou peste o oră.");
+  if (/fetch|network|load failed/i.test(error.message)) throw new Error(mesaj(error));
+  throw new Error("Emailul nu a putut fi trimis. Scrieți administratorului orarului, care vă poate da o parolă nouă.");
+}
+export async function puneParolaNoua(noua) {
+  const { error } = await sb.auth.updateUser(tastata ? { password: noua, current_password: tastata } : { password: noua });
+  if (error) throw new Error(/session|jwt|refresh token/i.test(error.message) ? (areSemn() ? "Linkul a expirat. Cereți altul." : "Sesiunea a expirat. Ieșiți și intrați din nou în cont.")
+    : /current.password/i.test(error.message) ? "Ieșiți și intrați din nou în cont, apoi alegeți parola." : mesaj(error));
+  semn(false); tastata = null;
+  try { await sb.auth.signOut({ scope: "others" }); } catch {} // cine era intrat cu parola veche pe alt dispozitiv este scos
+}
+// adevărat cât timp contul are încă parola comună de început; null = scriptul 16 nu a fost rulat, totul merge ca înainte
+export const parolaInitiala = () => apelOptional("parola_initiala");
+export async function emailulContului() { return (await sb.auth.getSession()).data.session?.user.email || ""; }
+export async function renuntaLaResetare() { semn(false); await iesire(); }
 
 // Parola veche se verifică printr-o autentificare nouă, ca nimeni să nu o poată schimba de pe un calculator lăsat deschis.
 export async function schimbaParola(veche, noua) {
@@ -52,7 +95,7 @@ export async function turVazutPeCont() {
 }
 export async function noteazaTurul() { try { await sb.auth.updateUser({ data: { tur_vazut: true } }); } catch {} }
 
-export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
+export async function iesire() { tastata = null; await sb.auth.signOut({ scope: "local" }); }
 
 // Termenul pentru preferințe: { termen, deschis, trimise }. null = scriptul 06 nu a fost încă rulat în bază; totul merge ca fără termen.
 export async function starePreferinte() {

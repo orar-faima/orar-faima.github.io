@@ -130,7 +130,8 @@ body.acasa .brand{display:none}body.acasa .bar-in{justify-content:flex-end}
 .hero .seal{width:132px;height:132px;margin-bottom:20px}.hero .seal img{width:114px}
 @media(max-width:980px){.hero .seal{width:104px;height:104px;margin-bottom:14px}.hero .seal img{width:90px}}
 .hero-txt{padding-block:32px}.hero h1{font-size:clamp(32px,3.6vw,42px);font-stretch:112%;letter-spacing:-.02em;margin-bottom:24px}
-#f-login{display:grid;gap:6px}#f-login label{font-size:14px;font-weight:550}#f-login input{width:100%;border-color:transparent;min-height:48px;font-size:16px;margin-bottom:8px}#f-login .row{gap:18px;margin-top:6px}
+:is(#f-login,#f-uitat,#f-noua){display:grid;gap:6px}:is(#f-login,#f-uitat,#f-noua) label{font-size:14px;font-weight:550}:is(#f-login,#f-uitat,#f-noua) input{width:100%;border-color:transparent;min-height:48px;font-size:16px;margin-bottom:8px}:is(#f-login,#f-uitat,#f-noua) .row{gap:18px;margin-top:6px}
+#l-zona>p,#f-uitat>p:first-child,#f-noua>p:first-child{margin:0 0 12px;max-width:46ch;overflow-wrap:anywhere}#l-zona h1:focus{outline:0}.hero button.leg{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:3px;padding:0 4px;min-height:44px;font-size:16px}.hero button.leg:hover{text-decoration-thickness:2px}
 .hero a{color:#fff;text-underline-offset:3px}.hero a:hover{text-decoration-thickness:2px}
 .hero button.pri{background:var(--gold);border-color:var(--gold)!important;color:#2b0b15;font-weight:650;min-height:48px;padding:0 26px;font-size:16px}.hero button.pri:not(:disabled):hover{background:#ffd93d}
 .hero .test{gap:6px;font-size:14px;margin-top:4px}.hero .ex{background:#ffffff1a;border:0;color:#fff;min-height:36px;font-size:14px;padding:0 12px}.hero .ex:not(:disabled):hover{background:#ffffff33}

@@ -1,5 +1,5 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL } from "./date.js";
+import { parolaInitiala, emailulContului, cereResetare, puneParolaNoua, renuntaLaResetare, resetareInCurs, esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL } from "./date.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { saptamanaCurenta, saptamani, descarcaIcs, semestrul, perioade, perioadeLa, eLibera } from "./calendar.js";
 import { FELURI_PERIOADA, PENTRU, RESURSE, EXEMPLU as EXEMPLU_AN, greseala } from "./structura.js";
@@ -38,7 +38,8 @@ const ix = {};
 async function porneste() {
   document.body.classList.remove("acasa");
   $("app").innerHTML = schelet("Se încarcă datele…");
-  const r = await incarca();
+  const [r, initiala] = await Promise.all([incarca(), parolaInitiala()]);
+  if (r.cont && initiala) return paginaParolaNoua(await emailulContului(), true);
   if (!r.cont) {
     await iesire();
     return login("Contul nu este înregistrat în aplicația de orar. Scrieți administratorului.");
@@ -330,37 +331,100 @@ function fereastraParola() {
   dlg.showModal();
 }
 
-// o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
-function login(eroare = "") {
+// Rama comună a paginilor de dinaintea autentificării; desenul rămâne pe loc când se schimbă doar formularul.
+function cadruIntrare(continut) {
   $("who").innerHTML = $("nav").innerHTML = "";
   document.body.classList.add("acasa");
+  if (!$("l-zona")) {
+    $("app").innerHTML = `
+  <section class="hero"><div class="wrap hero-in">
+    <div class="hero-txt"><span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span><div id="l-zona"></div></div>
+    ${desen(ZILE)}
+  </div></section>`;
+    anima(document.querySelector(".foaie"));
+  }
+  $("l-zona").innerHTML = continut;
+}
+
+function paginaUitat(email = "", eroare = "") {
+  cadruIntrare(`
+      <h1>Am uitat parola</h1>
+      <form id="f-uitat" novalidate>
+        <p>Scrieți emailul contului. Veți primi un link cu care vă puneți o parolă nouă.</p>
+        <label for="u-email">Email</label>
+        <input id="u-email" type="email" autocomplete="username" placeholder="emailul instituțional" value="${esc(email)}" required>
+        <div class="row"><button class="pri" type="submit">Trimite linkul</button><button type="button" class="leg" id="u-inapoi">Înapoi la autentificare</button></div>
+        <p class="err" id="u-err" role="alert">${esc(eroare)}</p>
+      </form>`);
+  $("u-email").focus();
+  $("u-inapoi").onclick = () => { login(); $("l-email").focus(); };
+  $("f-uitat").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = document.querySelector("#f-uitat button[type=submit]");
+    b.disabled = true; $("u-err").textContent = "";
+    try {
+      const adresa = await cereResetare($("u-email").value);
+      if (!$("f-uitat")) return;
+      // nu spunem dacă există contul, ca nimeni să nu poată afla cine este înscris
+      cadruIntrare(`<h1 tabindex="-1" id="u-gata">Verificați emailul</h1>
+      <p>Dacă există un cont pentru <b>${esc(adresa)}</b>, veți primi în câteva minute un email cu un link. Linkul poate fi folosit o singură dată.</p>
+      <p>Nu a ajuns? Căutați și în Spam.</p>
+      <div class="row"><button type="button" class="pri" id="u-inapoi">Înapoi la autentificare</button></div>`);
+      $("u-gata").focus();
+      $("u-inapoi").onclick = () => { login(); $("l-email").focus(); };
+    } catch (err) { if ($("u-err")) { $("u-err").textContent = err.message; b.disabled = false; } }
+  };
+}
+
+// prima = contul are încă parola comună de început: orarul se deschide abia după ce omul își alege parola lui
+function paginaParolaNoua(email, prima = false) {
+  cadruIntrare(`
+      <h1>${prima ? "Alegeți-vă parola" : "Parolă nouă"}</h1>
+      <form id="f-noua" novalidate>
+        <p>${prima ? "Parola primită este aceeași pentru toți. Înlocuiți-o cu una pe care o știți doar dumneavoastră, pentru contul" : "Pentru contul"} <b>${esc(email)}</b>${prima ? "." : ""}</p>
+        <input type="email" autocomplete="username" value="${esc(email)}" hidden>
+        <label for="n-1">Parola nouă (cel puțin 8 caractere)</label>
+        <input id="n-1" type="password" autocomplete="new-password" required>
+        <label for="n-2">Parola nouă, încă o dată</label>
+        <input id="n-2" type="password" autocomplete="new-password" required>
+        <div class="row"><button class="pri" type="submit">Salvează parola</button><button type="button" class="leg" id="n-renunta">${prima ? "Ieși din cont" : "Renunță"}</button></div>
+        <p class="err" id="n-err" role="alert"></p>
+      </form>`);
+  $("n-1").focus();
+  $("n-renunta").onclick = async () => { await renuntaLaResetare(); login(); };
+  $("f-noua").onsubmit = async (e) => {
+    e.preventDefault();
+    const n = $("n-1").value, er = $("n-err"), b = document.querySelector("#f-noua button[type=submit]");
+    er.textContent = n.length < 8 ? "Parola nouă trebuie să aibă cel puțin 8 caractere." : n !== $("n-2").value ? "Cele două parole nu sunt la fel." : "";
+    if (er.textContent) return;
+    b.disabled = true;
+    try { await puneParolaNoua(n); } catch (err) { er.textContent = err.message; b.disabled = false; return; }
+    try { await porneste(); } catch (err) { login(err.message); }
+  };
+}
+
+// o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
+function login(eroare = "") {
   const exemple = [
     ["Administrator", "admin.orar@example.com"],
     ["Profesor", "sorin.oprea@prof.example.com"],
     ["Student", "miruna.vlad1001@stud.example.com"],
   ];
-  $("app").innerHTML = `
-  <section class="hero"><div class="wrap hero-in">
-    <div class="hero-txt">
-      <span class="seal"><img src="img/faima.png" alt="Sigla FAIMA"></span>
+  cadruIntrare(`
       <h1>Orar FAIMA</h1>
       <form id="f-login" novalidate>
         <label for="l-email">Email</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
         <label for="l-parola">Parolă</label>
         <input id="l-parola" type="password" autocomplete="current-password" required>
-        <div class="row"><button class="pri" type="submit">Intră în cont</button><a href="#" id="l-uitat">Am uitat parola</a></div>
+        <div class="row"><button class="pri" type="submit">Intră în cont</button><button type="button" class="leg" id="l-uitat">Am uitat parola</button></div>
         <p class="err" id="l-err" role="alert">${esc(eroare)}</p>
       </form>
       <div class="row test"><span>Conturi de test:</span>${exemple.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}" title="${esc(e)}">${r}</button>`).join("")}</div>
-      <p id="l-public" hidden><a href="?cauta">Vezi orarul fără autentificare</a></p>
-    </div>
-    ${desen(ZILE)}
-  </div></section>`;
-  anima(document.querySelector(".foaie"));
+      <p id="l-public" hidden><a href="?cauta">Vezi orarul fără autentificare</a></p>`);
   document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => { $("l-email").value = b.dataset.e; $("l-err").textContent = ""; $("l-parola").focus(); }));
   programPublic().then((p) => { if (p && $("l-public")) $("l-public").hidden = false; }).catch(() => {}); // linkul apare doar când căutarea e pornită
-  $("l-uitat").onclick = (e) => { e.preventDefault(); $("l-err").textContent = "Scrieți administratorului orarului, care vă poate da o parolă nouă."; };
+  $("l-uitat").onclick = () => paginaUitat($("l-email").value);
   $("f-login").onsubmit = async (e) => {
     e.preventDefault();
     const b = e.submitter || document.querySelector("#f-login button[type=submit]");
@@ -1519,6 +1583,8 @@ function vOrarMeu() {
 window.PORNITA = true;
 document.fonts?.ready.then(() => { semnFila(false); potriveste(); }); // măsurile depind de literele încărcate
 try {
-  const par = new URLSearchParams(location.search), cod = par.get("grupa");
-  if (cod) await paginaPublica(cod); else if (par.has("cauta")) await paginaCauta(par.get("cauta")); else if (par.has("azi")) await paginaZi(); else if (await esteConectat()) await porneste(); else login();
+  const par = new URLSearchParams(location.search), cod = par.get("grupa"), resetare = await resetareInCurs();
+  if (resetare?.gresit) paginaUitat("", "Linkul a expirat sau a fost deja folosit. Cereți altul.");
+  else if (resetare) paginaParolaNoua(resetare.email);
+  else if (cod) await paginaPublica(cod); else if (par.has("cauta")) await paginaCauta(par.get("cauta")); else if (par.has("azi")) await paginaZi(); else if (await esteConectat()) await porneste(); else login();
 } catch (e) { login(e.message); }

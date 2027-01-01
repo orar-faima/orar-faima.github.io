@@ -20,7 +20,7 @@ export function anima(foaie) {
   const libere = () => goale.map((_, k) => ({ c: k % 5, r: Math.floor(k / 5) })).filter((x) => !laLoc(x.c, x.r));
   const ocupate = new Set(); // căsuțele aflate în mișcare
   // animațiile se opresc cât timp se completează formularul sau fila nu se vede
-  const liniste = async () => { while (foaie.isConnected && (document.hidden || document.querySelector("#f-login")?.contains(document.activeElement))) await stai(300); return foaie.isConnected; };
+  const liniste = async () => { while (foaie.isConnected && (document.hidden || document.querySelector("#l-zona form")?.contains(document.activeElement))) await stai(300); return foaie.isConnected; };
 
   // mută căsuța în celula dată; de la locul vechi până la cel nou merge pe un arc
   function muta(b, c, r, { ms = 650, intarziere = 0, arc = 18, ease = LIN } = {}) {
