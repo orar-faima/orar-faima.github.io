@@ -48,7 +48,7 @@ const SALA_IMPLICITA = { C: "amfiteatru", S: "seminar", P: "seminar", L: "labora
 const text = (k, et, cerut = false, x = {}) => ({ k, et, fel: "text", cerut, ...x });
 const numar = (k, et, cerut, min, max, x = {}) => ({ k, et, fel: "numar", cerut, min, max, ...x });
 const ales = (k, et, opt, cerut = false, x = {}) => ({ k, et, fel: "ales", optiuni: opt, cerut, ...x });
-const EMAIL = (r) => ({ k: "email", et: "Email", fel: "email", cerut: true, ajutor: r ? "Cu acest email se intră în cont. Dacă îl schimbați, persoana are nevoie de un cont nou." : "Cu acest email va intra în aplicație, după ce îi faceți contul." });
+const EMAIL = (r) => ({ k: "email", et: "Email", fel: "email", cerut: true, ajutor: r ? "Aici ajunge codul cu care se intră în aplicație. Dacă schimbați emailul, persoana intră cu cel nou." : "Aici va ajunge codul cu care intră în aplicație." });
 
 const TABELE = {
   activitati: { grup: "Orar", titlu: "Activități", unu: "o activitate", multe: "activități", nou: "Activitate nouă", adauga: "Adaugă o activitate",
