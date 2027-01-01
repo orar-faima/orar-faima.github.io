@@ -7,8 +7,8 @@
 <meta name="description" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
 <link rel="icon" href="img/faima.png">
 <link rel="preload" href="font/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=422dda2a8e">
-<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=422dda2a8e","./cifre.js":"./cifre.js?v=422dda2a8e","./config.js":"./config.js?v=422dda2a8e","./date.js":"./date.js?v=422dda2a8e","./diagonala.js":"./diagonala.js?v=422dda2a8e","./excel.js":"./excel.js?v=422dda2a8e","./generator.js":"./generator.js?v=422dda2a8e","./intrare.js":"./intrare.js?v=422dda2a8e","./mutare.js":"./mutare.js?v=422dda2a8e","./sali.js":"./sali.js?v=422dda2a8e","./structura.js":"./structura.js?v=422dda2a8e"}}</script>
+<link rel="stylesheet" href="style.css?v=88ff6993e5">
+<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=88ff6993e5","./cifre.js":"./cifre.js?v=88ff6993e5","./config.js":"./config.js?v=88ff6993e5","./date.js":"./date.js?v=88ff6993e5","./diagonala.js":"./diagonala.js?v=88ff6993e5","./excel.js":"./excel.js?v=88ff6993e5","./generator.js":"./generator.js?v=88ff6993e5","./intrare.js":"./intrare.js?v=88ff6993e5","./mutare.js":"./mutare.js?v=88ff6993e5","./sali.js":"./sali.js?v=88ff6993e5","./structura.js":"./structura.js?v=88ff6993e5"}}</script>
 <script>try{const t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
@@ -23,11 +23,11 @@
 <main class="wrap" id="app"><p class="muted" id="incarc">Se încarcă datele…</p></main>
 <script src="lib/supabase.js"></script>
 <script>
-window.VERSIUNE="422dda2a8e";
+window.VERSIUNE="88ff6993e5";
 // dacă aplicația nu pornește (fișier lipsă sau vechi, fără internet), spune asta în loc să rămână la „Se încarcă”
 (function(){const spune=()=>{const p=document.getElementById("incarc");if(p&&!window.PORNITA)p.innerHTML='Aplicația nu a pornit. <button type="button" onclick="location.reload()">Reîncarcă pagina</button>'};
 addEventListener("error",spune,true);setTimeout(spune,15000)})();
 </script>
-<script type="module" src="app.js?v=422dda2a8e"></script>
+<script type="module" src="app.js?v=88ff6993e5"></script>
 </body>
 </html>

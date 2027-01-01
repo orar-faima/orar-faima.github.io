@@ -32,7 +32,7 @@ Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost
 - **Zile prea încărcate** (Generare și fereastra de mutare): avertismente, nu blochează. Limitele sunt în `sali.js`, constanta `LIMITE`.
 - **Șablon de disponibilitate** (profesor): zilele și orele alese rămân libere, restul devine roșu.
 - **Listă pe zile**, începând cu ziua de azi: mereu pe telefon, la cerere pe calculator.
-- **Programul zilei** (administrator): orele dintr-o dată, pe intervale și săli, cu ecran complet și printare.
+- **Programul zilei** (administrator): orele dintr-o dată, pe intervale și săli, cu printare.
 - **O sală nu poate fi folosită** (Săli și încărcare): orele afectate și sălile potrivite libere. Nu schimbă orarul.
 
 ## Pagini fără cont și aspect (31.12.2026)

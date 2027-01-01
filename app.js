@@ -1216,33 +1216,29 @@ function vZi() {
   const slotAcum = t === isoLocal(acum) ? Math.floor((acum.getHours() - 8) / 2) + 1 : 0;
   const titlu = d.toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const motiv = !seTin ? (z === 0 || z === 6 ? "În weekend nu sunt ore." : liberaLa(t) || w?.fel === "vacanta" ? `${numeLiber(t)}: nu se țin ore.` : w?.fel === "inainte" ? "Semestrul nu a început." : "Semestrul s-a încheiat.") : "Nu sunt ore în această zi.";
-  const deschis = document.fullscreenElement?.id === "z-ecran";
   const corp = `<h2>${titlu[0].toUpperCase() + titlu.slice(1)}</h2>${w?.fel === "curs" ? `<p class="muted">Săptămâna ${w.nr}, ${w.paritate === "impare" ? "impară" : "pară"}</p>` : ""}
     ${l.length ? ORE.map((o, i) => [o, l.filter((r) => r.slot === i + 1).sort((a, b) => a.sala.localeCompare(b.sala)), i + 1]).filter((x) => x[1].length).map(([o, a, sl]) => `<section class="z-int${sl === slotAcum ? " acum" : ""}${slotAcum && sl < slotAcum ? " trecut" : ""}"><h3>${o}${sl === slotAcum ? " · acum" : ""}</h3>
       <table class="stack"><thead><tr><th>Sala</th><th>Disciplina</th><th>Formația</th><th>Cadru didactic</th></tr></thead><tbody>${a.map((r) => `<tr><td><b>${esc(r.sala)}</b></td><td>${esc(r.disciplina)} (${esc(r.tip)})${par === "toate" && r.saptamani !== "toate" ? ` <span class="tag par">${r.saptamani === "impare" ? "impar" : "par"}</span>` : ""}</td><td>${esc(r.formatie)}</td><td>${esc(r.cadru)}</td></tr>`).join("")}</tbody></table></section>`).join("") : `<div class="note">${esc(motiv)}</div>`}`;
-  if (deschis) { $("z-ecran").innerHTML = corp; return; }
-  $("vz").innerHTML = `<div class="row filtre z-sus"><label class="filtru"><span>Data</span><input type="date" id="z-data" value="${t}"></label><button id="z-inainte" aria-label="Ziua dinainte">‹</button><button id="z-dupa" aria-label="Ziua următoare">›</button><button id="z-azi">Azi</button><button class="pri" id="z-plin">Ecran complet</button><button id="z-print">Printează</button></div>
+  $("vz").innerHTML = `<div class="row filtre z-sus"><label class="filtru"><span>Data</span><input type="date" id="z-data" value="${t}"></label><button id="z-inainte" aria-label="Ziua dinainte">‹</button><button id="z-dupa" aria-label="Ziua următoare">›</button><button id="z-azi">Azi</button><button id="z-print">Printează</button></div>
     ${SEM?.inceput || publicZi ? "" : `<div class="note">Completați datele semestrului în ${BRUT?.structura ? "Structura anului" : "Setări"} ca să apară doar orele din săptămâna pară sau impară.</div>`}<div id="z-ecran">${corp}</div>`;
   const mergi = (x) => { ziAleasa = x; vZi(); };
   $("z-data").onchange = (e) => mergi(e.target.value || null);
   const pas = (n) => { const x = dinIso(t); do x.setDate(x.getDate() + n); while (x.getDay() === 0 || x.getDay() === 6); mergi(isoLocal(x)); };
   $("z-inainte").onclick = () => pas(-1); $("z-dupa").onclick = () => pas(1); $("z-azi").onclick = () => mergi(null);
-  $("z-plin").onclick = () => $("z-ecran").requestFullscreen?.().catch(() => {});
   $("z-print").onclick = () => window.print();
 }
-document.addEventListener("fullscreenchange", () => { if (tab === "zi" && (user || publicZi)) vZi(); });
 // pe ecranul din hol pagina rămâne deschisă: orarul publicat se recitește la 10 minute, iar intervalul curent se mută singur
 let citit = 0;
 setInterval(async () => {
-  if (tab !== "zi" || !(document.fullscreenElement?.id === "z-ecran" || (publicZi && !ziAleasa))) return;
+  if (tab !== "zi" || !publicZi || ziAleasa) return;
   if (++citit % 10 === 0) {
     try {
-      const x = publicZi ? await programPublic() : await incarca();
-      if (publicZi && !x) { if (document.fullscreenElement) await document.exitFullscreen(); return paginaZi(); } // între timp a fost oprit
-      if (publicZi) { ORAR = { rezultat: x.rezultat }; puneSem(x.semestru); } else if (user && x.orar) { ORAR = x.orar; puneSem(x.semestru); }
+      const x = await programPublic();
+      if (!x) return paginaZi(); // între timp a fost oprit
+      ORAR = { rezultat: x.rezultat }; puneSem(x.semestru);
     } catch { /* fără internet: rămâne ce era */ }
   }
-  if (tab === "zi" && (user || publicZi)) vZi();
+  vZi();
 }, 60000);
 
 // ------------------------------------------------------------------ admin: săli libere și încărcare
