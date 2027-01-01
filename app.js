@@ -350,8 +350,7 @@ function login(eroare = "") {
   $("app").innerHTML = `
   <section class="hero"><div class="wrap hero-in">
     <div class="hero-txt">
-      <h1>Orarul facultății, într-un singur loc</h1>
-      <p>Intrați cu emailul instituțional. Vi se deschide pagina potrivită: orarul grupei, calendarul de preferințe sau administrarea orarului.</p>
+      <h1 class="sr">Intrare în cont</h1>
       <form id="f-login" novalidate>
         <label for="l-email">Email</label>
         <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
@@ -364,15 +363,7 @@ function login(eroare = "") {
       <p id="l-public" hidden><a href="?cauta">Caută o materie sau un profesor, fără cont</a></p>
     </div>
     ${foaie()}
-  </div></section>
-  <section class="wrap pasi">
-    <h2>Cum se face orarul</h2>
-    <ol>
-      <li><b>Cadrele didactice își colorează intervalele</b><span class="culori"><span><span class="sw verde"></span>prefer</span><span><span class="sw portocaliu"></span>mai degrabă nu</span><span><span class="sw rosu"></span>indisponibil</span></span></li>
-      <li><b>Generatorul pornește de la orarul de anul trecut</b><span>Păstrează ce merge și mută doar ce trebuie, cu cât mai puține pauze goale între ore.</span></li>
-      <li><b>Administratorul verifică și publică</b><span>Fiecare își vede imediat orarul, pe calculator sau pe telefon.</span></li>
-    </ol>
-  </section>`;
+  </div></section>`;
   document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => { $("l-email").value = b.dataset.e; $("l-err").textContent = ""; $("l-parola").focus(); }));
   programPublic().then((p) => { if (p && $("l-public")) $("l-public").hidden = false; }).catch(() => {}); // linkul apare doar când căutarea e pornită
   $("l-uitat").onclick = (e) => { e.preventDefault(); $("l-err").textContent = "Scrieți administratorului orarului, care vă poate da o parolă nouă."; };
