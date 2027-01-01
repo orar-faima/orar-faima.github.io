@@ -353,7 +353,7 @@ function login(eroare = "") {
         <p class="err" id="l-err" role="alert">${esc(eroare)}</p>
       </form>
       <div class="row test"><span>Conturi de test:</span>${exemple.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}" title="${esc(e)}">${r}</button>`).join("")}</div>
-      <p id="l-public" hidden><a href="?cauta">Caută o materie sau un profesor, fără cont</a></p>
+      <p id="l-public" hidden><a href="?cauta">Vezi orarul fără autentificare</a></p>
     </div>
     ${desen(ZILE)}
   </div></section>`;
