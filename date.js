@@ -34,12 +34,49 @@ export async function esteConectat() {
   return !!data.session;
 }
 
-let tastata = null; // parola cu care s-a intrat acum, doar în memorie: unele setări Supabase o cer la schimbare
+// ---- intrarea cu un cod primit pe email
+// Emailul la care s-a trimis codul se ține minte o oră: pe telefon, pagina se poate reîncărca după ce omul deschide emailul.
+const COD = "cod-trimis", MINUT = 60e3;
+export function codInCurs() {
+  try { const c = JSON.parse(sessionStorage.getItem(COD)); return c && Date.now() - c.la < 60 * MINUT ? c : null; } catch { return null; }
+}
+export function uitaCodul() { try { sessionStorage.removeItem(COD); } catch {} }
+export const esteContDeTest = (email) => /[@.]example\.(com|org|net)$/i.test(email.trim());
+export async function cereCod(email) {
+  email = email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Scrieți adresa de email a contului.");
+  if (!sb) throw new Error("Aplicația nu este încă legată la baza de date.");
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  // un email fără cont primește același răspuns, ca nimeni să nu afle cine este înscris; la „security purposes” codul abia trimis e încă bun
+  if (error && !/signups not allowed|security purposes/i.test(error.message)) {
+    if (error.status === 429 || /rate limit/i.test(error.message)) throw new Error("S-au cerut prea multe coduri. Folosiți ultimul cod primit sau încercați din nou mai târziu.");
+    if (/fetch|network|load failed/i.test(error.message)) throw new Error(mesaj(error));
+    throw new Error("Emailul nu a putut fi trimis. Scrieți administratorului orarului.");
+  }
+  const c = { email, la: Date.now() };
+  try { sessionStorage.setItem(COD, JSON.stringify(c)); } catch {}
+  return c;
+}
+export async function intraCuCod(email, cod) {
+  cod = cod.replace(/\s/g, "");
+  if (!/^\d{6,10}$/.test(cod)) throw new Error("Scrieți codul din email, doar cifre.");
+  const { error } = await sb.auth.verifyOtp({ email, token: cod, type: "email" });
+  if (error) throw new Error(/expired|invalid|otp/i.test(error.message) ? "Codul nu este corect sau a expirat." : mesaj(error));
+  uitaCodul();
+}
+// cine a intrat cu un cod nu are o parolă de schimbat
+export async function intratCuParola() {
+  const { data } = await sb.auth.getSession();
+  try {
+    const t = JSON.parse(atob(data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return !t.amr || t.amr.some((x) => x.method === "password");
+  } catch { return true; }
+}
+
 export async function autentifica(email, parola) {
   if (!sb) return { eroare: "Aplicația nu este încă legată la baza de date (lipsește cheia publică din config.js)." };
   if (!email.trim() || !parola) return { eroare: "Scrieți emailul și parola." };
   const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: parola });
-  tastata = error ? null : parola;
   return error ? { eroare: mesaj(error) } : {};
 }
 
@@ -57,7 +94,7 @@ export async function resetareInCurs() {
 export async function cereResetare(email) {
   email = email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Scrieți adresa de email a contului.");
-  if (/[@.]example\.(com|org|net)$/.test(email)) throw new Error("Conturile de test nu au adrese de email reale, deci nu pot primi linkul.");
+  if (esteContDeTest(email)) throw new Error("Conturile de test nu au adrese de email reale, deci nu pot primi linkul.");
   if (!sb) throw new Error("Aplicația nu este încă legată la baza de date.");
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: ADRESA_PUBLICA });
   if (!error) return email;
@@ -66,15 +103,11 @@ export async function cereResetare(email) {
   throw new Error("Emailul nu a putut fi trimis. Scrieți administratorului orarului, care vă poate da o parolă nouă.");
 }
 export async function puneParolaNoua(noua) {
-  const { error } = await sb.auth.updateUser(tastata ? { password: noua, current_password: tastata } : { password: noua });
-  if (error) throw new Error(/session|jwt|refresh token/i.test(error.message) ? (areSemn() ? "Linkul a expirat. Cereți altul." : "Sesiunea a expirat. Ieșiți și intrați din nou în cont.")
-    : /current.password/i.test(error.message) ? "Ieșiți și intrați din nou în cont, apoi alegeți parola." : mesaj(error));
-  semn(false); tastata = null;
+  const { error } = await sb.auth.updateUser({ password: noua });
+  if (error) throw new Error(/session|jwt|refresh token/i.test(error.message) ? "Linkul a expirat. Cereți altul." : mesaj(error));
+  semn(false);
   try { await sb.auth.signOut({ scope: "others" }); } catch {} // cine era intrat cu parola veche pe alt dispozitiv este scos
 }
-// adevărat cât timp contul are încă parola comună de început; null = scriptul 16 nu a fost rulat, totul merge ca înainte
-export const parolaInitiala = () => apelOptional("parola_initiala");
-export async function emailulContului() { return (await sb.auth.getSession()).data.session?.user.email || ""; }
 export async function renuntaLaResetare() { semn(false); await iesire(); }
 
 // Parola veche se verifică printr-o autentificare nouă, ca nimeni să nu o poată schimba de pe un calculator lăsat deschis.
@@ -95,7 +128,7 @@ export async function turVazutPeCont() {
 }
 export async function noteazaTurul() { try { await sb.auth.updateUser({ data: { tur_vazut: true } }); } catch {} }
 
-export async function iesire() { tastata = null; await sb.auth.signOut({ scope: "local" }); }
+export async function iesire() { await sb.auth.signOut({ scope: "local" }); }
 
 // Termenul pentru preferințe: { termen, deschis, trimise }. null = scriptul 06 nu a fost încă rulat în bază; totul merge ca fără termen.
 export async function starePreferinte() {

@@ -1,5 +1,5 @@
 import { casete, detalii, triunghiuri } from "./diagonala.js";
-import { parolaInitiala, emailulContului, cereResetare, puneParolaNoua, renuntaLaResetare, resetareInCurs, esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL, nomenclatoare, folosiriRand, salveazaRand, stergeRand } from "./date.js";
+import { cereCod, intraCuCod, codInCurs, uitaCodul, esteContDeTest, intratCuParola, cereResetare, puneParolaNoua, renuntaLaResetare, resetareInCurs, esteConectat, autentifica, iesire, turVazutPeCont, noteazaTurul, incarca, salveazaPreferinte, publicaOrar, versiuni, versiune, republica, starePreferinte, seteazaTermen, schimbaParola, seteazaSemestrul, salveazaStructura, seteazaLinkPublic, orarPublic, programPublic, seteazaCautarePublica, blocheazaOra, deblocheazaOra, citesteJurnalul, PAGINA_JURNAL, nomenclatoare, folosiriRand, salveazaRand, stergeRand } from "./date.js";
 import { paginaDate, uitaDate } from "./gestiune.js";
 import { excelVedere, excelComplet, titluOrar } from "./excel.js";
 import { saptamanaCurenta, saptamani, descarcaIcs, semestrul, perioade, perioadeLa, eLibera } from "./calendar.js";
@@ -34,13 +34,14 @@ function anTerminal() { // studentul din anul în care se dă licența sau diser
   return !!x && e.an_studiu >= x.durata_ani && x.ciclu;
 }
 const ix = {};
+let cuParola = true; // s-a intrat cu parolă (nu cu un cod de pe email)
 
 // Datele se citesc abia după autentificare: baza trimite fiecăruia doar ce are voie să vadă.
 async function porneste() {
   document.body.classList.remove("acasa");
   $("app").innerHTML = schelet("Se încarcă datele…");
-  const [r, initiala] = await Promise.all([incarca(), parolaInitiala()]);
-  if (r.cont && initiala) return paginaParolaNoua(await emailulContului(), true);
+  const [r, parola] = await Promise.all([incarca(), intratCuParola()]);
+  cuParola = parola;
   if (!r.cont) {
     await iesire();
     return login("Contul nu este înregistrat în aplicația de orar. Scrieți administratorului.");
@@ -81,10 +82,10 @@ function deseneaza() {
   const who = $("who");
   const nume = user.rol === "admin" ? "Administrator orar" : user.rol === "profesor" ? numeCadru(ix.cadru.get(user.id))
     : (() => { const s = ix.stud.get(user.id); return `${s.prenume} ${s.nume} · ${ix.sg.get(s.semigrupa_id).cod}`; })();
-  who.innerHTML = `<details id="cont"><summary><span>${esc(nume)}</span>${pic("jos")}</summary><div class="meniu"><button id="tur-start">Tur ghidat</button><button id="parola">Schimbă parola</button><button id="iesire">Ieșire</button></div></details>`;
+  who.innerHTML = `<details id="cont"><summary><span>${esc(nume)}</span>${pic("jos")}</summary><div class="meniu"><button id="tur-start">Tur ghidat</button>${cuParola ? `<button id="parola">Schimbă parola</button>` : ""}<button id="iesire">Ieșire</button></div></details>`;
   $("cont").onclick = (e) => { if (e.target.closest(".meniu button")) $("cont").open = false; };
   $("tur-start").onclick = pornesteTurul;
-  $("parola").onclick = fereastraParola;
+  if (cuParola) $("parola").onclick = fereastraParola;
   $("iesire").onclick = iesi;
   inchideSertar(false);
   deseneazaFilele(true);
@@ -359,7 +360,7 @@ function paginaUitat(email = "", eroare = "") {
         <p class="err" id="u-err" role="alert">${esc(eroare)}</p>
       </form>`);
   $("u-email").focus();
-  $("u-inapoi").onclick = () => { login(); $("l-email").focus(); };
+  $("u-inapoi").onclick = () => loginParola($("u-email").value);
   $("f-uitat").onsubmit = async (e) => {
     e.preventDefault();
     const b = document.querySelector("#f-uitat button[type=submit]");
@@ -373,23 +374,22 @@ function paginaUitat(email = "", eroare = "") {
       <p>Nu a ajuns? Căutați și în Spam.</p>
       <div class="row"><button type="button" class="pri" id="u-inapoi">Înapoi la autentificare</button></div>`);
       $("u-gata").focus();
-      $("u-inapoi").onclick = () => { login(); $("l-email").focus(); };
+      $("u-inapoi").onclick = () => loginParola(adresa);
     } catch (err) { if ($("u-err")) { $("u-err").textContent = err.message; b.disabled = false; } }
   };
 }
 
-// prima = contul are încă parola comună de început: orarul se deschide abia după ce omul își alege parola lui
-function paginaParolaNoua(email, prima = false) {
+function paginaParolaNoua(email) {
   cadruIntrare(`
-      <h1>${prima ? "Alegeți-vă parola" : "Parolă nouă"}</h1>
+      <h1>Parolă nouă</h1>
       <form id="f-noua" novalidate>
-        <p>${prima ? "Parola primită este aceeași pentru toți. Înlocuiți-o cu una pe care o știți doar dumneavoastră, pentru contul" : "Pentru contul"} <b>${esc(email)}</b>${prima ? "." : ""}</p>
+        <p>Pentru contul <b>${esc(email)}</b></p>
         <input type="email" autocomplete="username" value="${esc(email)}" hidden>
         <label for="n-1">Parola nouă (cel puțin 8 caractere)</label>
         <input id="n-1" type="password" autocomplete="new-password" required>
         <label for="n-2">Parola nouă, încă o dată</label>
         <input id="n-2" type="password" autocomplete="new-password" required>
-        <div class="row"><button class="pri" type="submit">Salvează parola</button><button type="button" class="leg" id="n-renunta">${prima ? "Ieși din cont" : "Renunță"}</button></div>
+        <div class="row"><button class="pri" type="submit">Salvează parola</button><button type="button" class="leg" id="n-renunta">Renunță</button></div>
         <p class="err" id="n-err" role="alert"></p>
       </form>`);
   $("n-1").focus();
@@ -405,27 +405,89 @@ function paginaParolaNoua(email, prima = false) {
   };
 }
 
-// o săptămână de exemplu, doar decorativă (înainte de autentificare nu se citește nimic din bază)
-function login(eroare = "") {
-  const exemple = [
-    ["Administrator", "admin.orar@example.com"],
-    ["Profesor", "sorin.oprea@prof.example.com"],
-    ["Student", "miruna.vlad1001@stud.example.com"],
-  ];
+// Intrarea obișnuită: emailul instituțional, apoi codul primit. Parola rămâne pentru administrator și conturile de test.
+const CONTURI_TEST = [
+  ["Administrator", "admin.orar@example.com"],
+  ["Profesor", "sorin.oprea@prof.example.com"],
+  ["Student", "miruna.vlad1001@stud.example.com"],
+];
+const subIntrare = () => `
+      <div class="row test"><span>Conturi de test:</span>${CONTURI_TEST.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}" title="${esc(e)}">${r}</button>`).join("")}</div>
+      <p id="l-public" hidden><a href="?cauta">Vezi orarul fără autentificare</a></p>`;
+function leagaSubIntrare() {
+  document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => loginParola(b.dataset.e)));
+  programPublic().then((p) => { if (p && $("l-public")) $("l-public").hidden = false; }).catch(() => {}); // linkul apare doar când căutarea e pornită
+}
+function login(eroare = "", email = "") {
+  cadruIntrare(`
+      <h1>Orar FAIMA</h1>
+      <form id="f-email" novalidate>
+        <label for="c-email">Email</label>
+        <input id="c-email" type="email" autocomplete="username" placeholder="emailul instituțional" value="${esc(email)}" required>
+        <div class="row"><button class="pri" type="submit">Trimite codul</button><button type="button" class="leg" id="c-parola">Intră cu parolă</button></div>
+        <p class="err" id="c-err" role="alert">${esc(eroare)}</p>
+      </form>${subIntrare()}`);
+  leagaSubIntrare();
+  $("c-parola").onclick = () => loginParola($("c-email").value);
+  $("f-email").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = document.querySelector("#f-email button[type=submit]"), adresa = $("c-email").value;
+    if (esteContDeTest(adresa)) return loginParola(adresa, "Conturile de test intră cu parolă.");
+    b.disabled = true; $("c-err").textContent = "";
+    try { const c = await cereCod(adresa); if ($("f-email")) paginaCod(c); }
+    catch (err) { if ($("c-err")) { $("c-err").textContent = err.message; b.disabled = false; } }
+  };
+}
+
+function paginaCod({ email, la }) {
+  cadruIntrare(`
+      <h1>Scrieți codul</h1>
+      <form id="f-cod" novalidate>
+        <p>Dacă există un cont pentru <b>${esc(email)}</b>, codul ajunge pe email în cel mult câteva minute. Căutați și în Spam.</p>
+        <label for="c-cod">Codul din email</label>
+        <input id="c-cod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
+        <div class="row"><button class="pri" type="submit">Intră în cont</button><button type="button" class="leg" id="c-alt"></button><button type="button" class="leg" id="c-inapoi">Alt email</button></div>
+        <p class="err" id="c-err" role="alert"></p>
+      </form>`);
+  $("c-cod").focus();
+  const alt = $("c-alt"), er = $("c-err");
+  // Supabase trimite cel mult un cod pe minut aceluiași cont
+  const ceas = () => {
+    if (!alt.isConnected) return clearInterval(tic);
+    const s = Math.ceil((la + 60e3 - Date.now()) / 1000);
+    alt.disabled = s > 0; alt.textContent = s > 0 ? `Alt cod (peste ${s} s)` : "Trimite alt cod";
+  };
+  const tic = setInterval(ceas, 1000); ceas();
+  alt.onclick = async () => {
+    alt.disabled = true; er.textContent = "";
+    try { la = (await cereCod(email)).la; $("c-cod").value = ""; $("c-cod").focus(); } catch (err) { er.textContent = err.message; }
+    ceas();
+  };
+  $("c-inapoi").onclick = () => { uitaCodul(); login("", email); $("c-email").focus(); };
+  $("f-cod").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = document.querySelector("#f-cod button[type=submit]");
+    b.disabled = true; er.textContent = "";
+    try { await intraCuCod(email, $("c-cod").value); } catch (err) { er.textContent = err.message; b.disabled = false; return; }
+    try { await porneste(); } catch (err) { login(err.message); }
+  };
+}
+
+function loginParola(email = "", eroare = "") {
   cadruIntrare(`
       <h1>Orar FAIMA</h1>
       <form id="f-login" novalidate>
         <label for="l-email">Email</label>
-        <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" required>
+        <input id="l-email" type="email" autocomplete="username" placeholder="emailul instituțional" value="${esc(email)}" required>
         <label for="l-parola">Parolă</label>
         <input id="l-parola" type="password" autocomplete="current-password" required>
         <div class="row"><button class="pri" type="submit">Intră în cont</button><button type="button" class="leg" id="l-uitat">Am uitat parola</button></div>
         <p class="err" id="l-err" role="alert">${esc(eroare)}</p>
-      </form>
-      <div class="row test"><span>Conturi de test:</span>${exemple.map(([r, e]) => `<button type="button" class="ex" data-e="${esc(e)}" title="${esc(e)}">${r}</button>`).join("")}</div>
-      <p id="l-public" hidden><a href="?cauta">Vezi orarul fără autentificare</a></p>`);
-  document.querySelectorAll(".ex").forEach((b) => (b.onclick = () => { $("l-email").value = b.dataset.e; $("l-err").textContent = ""; $("l-parola").focus(); }));
-  programPublic().then((p) => { if (p && $("l-public")) $("l-public").hidden = false; }).catch(() => {}); // linkul apare doar când căutarea e pornită
+        <p><button type="button" class="leg" id="l-cod">Intră cu un cod primit pe email</button></p>
+      </form>${subIntrare()}`);
+  leagaSubIntrare();
+  $(email ? "l-parola" : "l-email").focus();
+  $("l-cod").onclick = () => { login("", $("l-email").value); $("c-email").focus(); };
   $("l-uitat").onclick = () => paginaUitat($("l-email").value);
   $("f-login").onsubmit = async (e) => {
     e.preventDefault();
@@ -435,7 +497,7 @@ function login(eroare = "") {
       const r = await autentifica($("l-email").value, $("l-parola").value);
       if (r.eroare) { $("l-err").textContent = r.eroare; b.disabled = false; return; }
       await porneste();
-    } catch (err) { login(err.message); }
+    } catch (err) { loginParola("", err.message); }
   };
 }
 
@@ -1615,5 +1677,5 @@ try {
   const par = new URLSearchParams(location.search), cod = par.get("grupa"), resetare = await resetareInCurs();
   if (resetare?.gresit) paginaUitat("", "Linkul a expirat sau a fost deja folosit. Cereți altul.");
   else if (resetare) paginaParolaNoua(resetare.email);
-  else if (cod) await paginaPublica(cod); else if (par.has("cauta")) await paginaCauta(par.get("cauta")); else if (par.has("azi")) await paginaZi(); else if (await esteConectat()) await porneste(); else login();
+  else if (cod) await paginaPublica(cod); else if (par.has("cauta")) await paginaCauta(par.get("cauta")); else if (par.has("azi")) await paginaZi(); else if (await esteConectat()) await porneste(); else if (codInCurs()) paginaCod(codInCurs()); else login();
 } catch (e) { login(e.message); }
