@@ -48,7 +48,7 @@ const SALA_IMPLICITA = { C: "amfiteatru", S: "seminar", P: "seminar", L: "labora
 const text = (k, et, cerut = false, x = {}) => ({ k, et, fel: "text", cerut, ...x });
 const numar = (k, et, cerut, min, max, x = {}) => ({ k, et, fel: "numar", cerut, min, max, ...x });
 const ales = (k, et, opt, cerut = false, x = {}) => ({ k, et, fel: "ales", optiuni: opt, cerut, ...x });
-const EMAIL = (r) => ({ k: "email", et: "Email", fel: "email", cerut: true, ajutor: r ? "Aici ajunge codul cu care se intră în aplicație. Dacă schimbați emailul, persoana intră cu cel nou." : "Aici va ajunge codul cu care intră în aplicație." });
+const EMAIL = (r) => ({ k: "email", et: "Email", fel: "email", cerut: true, ajutor: r ? "Aici ajunge codul cu care se intră în aplicație. Dacă schimbi emailul, persoana intră cu cel nou." : "Aici va ajunge codul cu care intră în aplicație." });
 
 const TABELE = {
   activitati: { grup: "Orar", titlu: "Activități", unu: "o activitate", multe: "activități", nou: "Activitate nouă", adauga: "Adaugă o activitate",
@@ -59,11 +59,11 @@ const TABELE = {
     campuri: (v) => [
       ales("disciplina_id", "Disciplina", sortat(D.discipline.filter((d) => d.semestru === N.semestru || d.id === +v.disciplina_id), nume).map((d) => [d.id, `${d.nume} (${d.cod})`]), true, { reface: true }),
       ales("tip", "Tipul orei", perechi(TIP_ACT), true, { reface: true }),
-      ales("formatie", "Pentru cine", formatii(v), true, { reface: true, gol: v.disciplina_id ? "Alegeți" : "Alegeți întâi disciplina" }),
+      ales("formatie", "Pentru cine", formatii(v), true, { reface: true, gol: v.disciplina_id ? "Alege" : "Alege întâi disciplina" }),
       ales("cadru_id", "Cadru didactic", optiuni(D.cadre_didactice, numeP), true),
       ales("frecventa", "Cât de des", [["saptamanal", "În fiecare săptămână"], ["bisaptamanal", "O dată la două săptămâni"]], true),
       ales("tip_sala", "Ce fel de sală", perechi(TIP_SALA), true),
-      ...(/^inscrisi/.test(v.formatie || "") ? [numar("nr_studenti", "Număr de studenți", false, 0, 2000, { ajutor: "Lăsați gol la o activitate nouă și se numără cei înscriși." })] : [])],
+      ...(/^inscrisi/.test(v.formatie || "") ? [numar("nr_studenti", "Număr de studenți", false, 0, 2000, { ajutor: "Lasă gol la o activitate nouă și se numără cei înscriși." })] : [])],
     citeste: (a) => ({ ...a, formatie: `${a.formatie_tip}:${(a.formatie_tip === "inscrisi" ? a.serie_id : a[a.formatie_tip + "_id"]) ?? ""}` }),
     implicit: { frecventa: "saptamanal" },
     laSchimbare: (v, k) => { if (k === "tip") v.tip_sala = SALA_IMPLICITA[v.tip] || ""; if (k === "disciplina_id" && !formatii(v).some(([x]) => x === v.formatie)) v.formatie = ""; },
@@ -99,7 +99,7 @@ const TABELE = {
       ...(v.semigrupa_id ? [{ k: "inscrieri", et: "Opționale și facultative", fel: "multe", optiuni: sortat(D.discipline.filter((d) => deAles(v.semigrupa_id).includes(d) || v.inscrieri?.includes(d.id)), nume).map((d) => [d.id, d.tip === "optionala" ? `${d.nume} (opțională, pachetul ${d.pachet_optional})` : /facultativ/i.test(d.nume) ? d.nume : `${d.nume} (facultativă)`]) }] : [])],
     citeste: (s) => ({ ...s, inscrieri: D.inscrieri_optionale.filter((i) => i.student_id === s.id).map((i) => i.disciplina_id) }),
     implicit: { inscrieri: [] },
-    gresit: (v) => { const p = (v.inscrieri || []).map((i) => dupaId(D.discipline, i).pachet_optional).filter(Boolean), x = p.find((q, i) => p.indexOf(q) !== i); return x && `Alegeți o singură disciplină din pachetul ${x}.`; } },
+    gresit: (v) => { const p = (v.inscrieri || []).map((i) => dupaId(D.discipline, i).pachet_optional).filter(Boolean), x = p.find((q, i) => p.indexOf(q) !== i); return x && `Alege o singură disciplină din pachetul ${x}.`; } },
   specializari: { grup: "Studii", titlu: "Specializări", unu: "o specializare", multe: "specializări", nou: "Specializare nouă", adauga: "Adaugă o specializare", despre: "Programele de licență și de master.", ordine: nume, numele: nume,
     coloane: [["Nume", nume], ["Cod", cod], ["Ciclu", (s) => CICLU[s.ciclu]], ["Durata", (s) => cate(s.durata_ani, "un an", "ani")]],
     campuri: () => [text("nume", "Nume", true), text("cod", "Cod", true), ales("ciclu", "Ciclu", perechi(CICLU), true), numar("durata_ani", "Durata în ani", true, 1, 6)] },
@@ -111,7 +111,7 @@ const TABELE = {
     campuri: () => [text("cod", "Cod", true), ales("serie_id", "Serie", optiuni(D.serii, cod), true), { k: "noua", et: "Grupă nouă față de anul trecut", fel: "bifa" }], implicit: { noua: true } },
   semigrupe: { grup: "Studii", titlu: "Semigrupe", unu: "o semigrupă", multe: "semigrupe", nou: "Semigrupă nouă", adauga: "Adaugă o semigrupă", despre: "După numărul de studenți se aleg sălile destul de mari.", ordine: cod, numele: cod,
     coloane: [["Cod", cod], ["Grupa", (s) => dupaId(D.grupe, s.grupa_id)?.cod], ["Studenți", (s) => s.nr_studenti]],
-    campuri: () => [text("cod", "Cod", true), ales("grupa_id", "Grupa", optiuni(D.grupe, cod), true), numar("nr_studenti", "Număr de studenți", true, 0, 500, { ajutor: "Se schimbă singur când adăugați sau ștergeți studenți, dacă este egal cu lista lor." })], implicit: { nr_studenti: 0 } },
+    campuri: () => [text("cod", "Cod", true), ales("grupa_id", "Grupa", optiuni(D.grupe, cod), true), numar("nr_studenti", "Număr de studenți", true, 0, 500, { ajutor: "Se schimbă singur când adaugi sau ștergi studenți, dacă este egal cu lista lor." })], implicit: { nr_studenti: 0 } },
   sali: { grup: "Spații", titlu: "Săli", unu: "o sală", multe: "săli", nou: "Sală nouă", adauga: "Adaugă o sală", despre: "Generatorul alege doar săli care se pot folosi, destul de mari și cu dotările cerute.", ordine: cod, numele: cod,
     coloane: [["Cod", cod], ["Clădire", (s) => dupaId(D.cladiri, s.cladire_id)?.nume], ["Tip", (s) => TIP_SALA[s.tip]], ["Locuri", (s) => s.capacitate], ["Dotări", (s) => lista(s.dotari).map(numeDotare).join(", ")], ["Se poate folosi", (s) => (s.activa ? "da" : "nu")]],
     campuri: () => [text("cod", "Cod", true), ales("cladire_id", "Clădire", optiuni(D.cladiri, nume), true), ales("tip", "Tip", perechi(TIP_SALA), true), numar("capacitate", "Locuri", true, 1, 2000),
@@ -121,7 +121,7 @@ const TABELE = {
     coloane: [["Nume", nume], ["Cod", cod], ["Adresă", (c) => c.adresa]], campuri: () => [text("nume", "Nume", true), text("cod", "Cod", true), text("adresa", "Adresă")] },
   dotari: { grup: "Spații", titlu: "Dotări", unu: "o dotare", multe: "dotări", nou: "Dotare nouă", adauga: "Adaugă o dotare", despre: "Ce poate avea o sală și ce poate cere un laborator.", ordine: cod, numele: (d) => numeDotare(d.cod),
     coloane: [["Nume", (d) => numeDotare(d.cod)]], campuri: () => [text("cod", "Nume", true, { ajutor: "Fără virgulă, de exemplu: videoproiector" })], citeste: (d) => ({ ...d, cod: numeDotare(d.cod) }), scrie: (v) => ({ cod: v.cod.replace(/\s+/g, "_") }),
-    gresit: (v) => v.cod.includes(",") && "Numele nu poate avea virgulă. Adăugați câte o dotare pe rând." },
+    gresit: (v) => v.cod.includes(",") && "Numele nu poate avea virgulă. Adaugă câte o dotare pe rând." },
   departamente: { grup: "Persoane", titlu: "Departamente", unu: "un departament", multe: "departamente", nou: "Departament nou", adauga: "Adaugă un departament", despre: "Departamentele cadrelor didactice și ale disciplinelor.", ordine: nume, numele: nume,
     coloane: [["Nume", nume], ["Cod", cod]], campuri: () => [text("nume", "Nume", true), text("cod", "Cod", true)] },
 };
@@ -150,9 +150,9 @@ export const uitaDate = () => { N = null; tabel = "activitati"; cautat = ""; ara
 function deseneaza(ctx, mesaj = "") {
   const T = TABELE[tabel], vz = ctx.unde, pot = N.pornit;
   vz.innerHTML = `<h2>Datele orarului</h2>
-    ${pot ? "" : `<div class="note">Deocamdată datele se pot doar vedea. Ca să le puteți adăuga, modifica și șterge, rulați în Supabase scriptul 17_gestionarea_datelor.sql.</div>`}
-    <div class="gest"><nav class="gest-nav" aria-label="Ce date vedeți">${GRUPURI.map((g) => `<div><h3>${g}</h3>${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<button data-tab="${k}"${k === tabel ? ' aria-current="true"' : ""}><span>${t.titlu}</span><span class="nr">${randuriDin(k).length}</span></button>`).join("")}</div>`).join("")}</nav>
-    <label class="filtru gest-ales"><span>Ce date vedeți</span><select id="q-tabel">${GRUPURI.map((g) => `<optgroup label="${g}">${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<option value="${k}"${k === tabel ? " selected" : ""}>${t.titlu} (${randuriDin(k).length})</option>`).join("")}</optgroup>`).join("")}</select></label>
+    ${pot ? "" : `<div class="note">Deocamdată datele se pot doar vedea. Ca să le poți adăuga, modifica și șterge, rulează în Supabase scriptul 17_gestionarea_datelor.sql.</div>`}
+    <div class="gest"><nav class="gest-nav" aria-label="Ce date vezi">${GRUPURI.map((g) => `<div><h3>${g}</h3>${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<button data-tab="${k}"${k === tabel ? ' aria-current="true"' : ""}><span>${t.titlu}</span><span class="nr">${randuriDin(k).length}</span></button>`).join("")}</div>`).join("")}</nav>
+    <label class="filtru gest-ales"><span>Ce date vezi</span><select id="q-tabel">${GRUPURI.map((g) => `<optgroup label="${g}">${Object.entries(TABELE).filter(([, t]) => t.grup === g).map(([k, t]) => `<option value="${k}"${k === tabel ? " selected" : ""}>${t.titlu} (${randuriDin(k).length})</option>`).join("")}</optgroup>`).join("")}</select></label>
     <section class="gest-corp"><div class="cap"><h3 id="q-titlu" tabindex="-1">${T.titlu}</h3>${pot ? `<button class="pri" id="q-nou">${T.adauga}</button>` : ""}</div>
       <p class="muted">${T.despre}</p>
       <div id="q-mesaj" role="status">${mesaj}</div>
@@ -165,7 +165,7 @@ function deseneaza(ctx, mesaj = "") {
     const q = faraSemne(cautat).split(/\s+/).filter(Boolean), l = randuri.filter((x) => q.every((w) => x.t.includes(w)));
     vz.querySelector(".gest-tab tbody").innerHTML = l.slice(0, aratate).map(({ r, c }) => `<tr data-id="${r.id}">${c.map((x, i) => `<td>${i ? esc(x) : `<b>${esc(x)}</b>`}</td>`).join("")}${pot ? `<td class="gest-b"><button data-q="mod" aria-label="Modifică ${esc(T.numele(r))}">Modifică</button><button data-q="del" aria-label="Șterge ${esc(T.numele(r))}">Șterge</button></td>` : ""}</tr>`).join("");
     vz.querySelector(".gest-tab").hidden = !l.length;
-    $("q-nr").textContent = !randuri.length ? "Nu există încă niciun rând." : !l.length ? "Nimic găsit. Încercați alt cuvânt." : q.length ? `Găsite: ${cate(l.length, T.unu, T.multe)}.` : l.length > aratate ? `${cate(l.length, T.unu, T.multe)}. Se văd primele ${aratate}.` : "";
+    $("q-nr").textContent = !randuri.length ? "Nu există încă niciun rând." : !l.length ? "Nimic găsit. Încearcă alt cuvânt." : q.length ? `Găsite: ${cate(l.length, T.unu, T.multe)}.` : l.length > aratate ? `${cate(l.length, T.unu, T.multe)}. Se văd primele ${aratate}.` : "";
     $("q-mai").hidden = l.length <= aratate;
   };
   umple();
@@ -192,11 +192,11 @@ function fereastra(titlu) {
   dlg.addEventListener("cancel", (e) => { if (dlg.dataset.lucreaza) e.preventDefault(); });
   return dlg;
 }
-const notaCiorna = (ctx) => (ctx.ciorna() ? `<div class="note ciorna"><b>Aveți un orar nepublicat.</b> A fost făcut cu datele de dinainte, deci se pierde dacă salvați aici. Dacă vă trebuie, publicați-l întâi.</div>` : "");
+const notaCiorna = (ctx) => (ctx.ciorna() ? `<div class="note ciorna"><b>Ai un orar nepublicat.</b> A fost făcut cu datele de dinainte, deci se pierde dacă salvezi aici. Dacă îți trebuie, publică-l întâi.</div>` : "");
 // după o schimbare reușită: ce a ieșit, pe înțeles
 function urmari(r, text) {
   const p = r.probleme || [];
-  return `<p class="ok">${esc(text)}</p>${r.neplasate ? `<div class="note">${r.neplasate === 1 ? "Activitatea nu are încă loc în orar. Îl primește" : "Activitățile noi nu au încă loc în orar. Îl primesc"} la următoarea generare, din fila Generare.</div>` : ""}${p.length ? `<div class="note ciorna"><b>Orarul publicat nu mai respectă toate regulile:</b><ul>${p.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.length > 6 ? `<p>Și încă ${p.length - 6}.</p>` : ""}Mutați orele din fila Orar sau generați din nou orarul.</div>` : ""}`;
+  return `<p class="ok">${esc(text)}</p>${r.neplasate ? `<div class="note">${r.neplasate === 1 ? "Activitatea nu are încă loc în orar. Îl primește" : "Activitățile noi nu au încă loc în orar. Îl primesc"} la următoarea generare, din fila Generare.</div>` : ""}${p.length ? `<div class="note ciorna"><b>Orarul publicat nu mai respectă toate regulile:</b><ul>${p.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${p.length > 6 ? `<p>Și încă ${p.length - 6}.</p>` : ""}Mută orele din fila Orar sau generează din nou orarul.</div>` : ""}`;
 }
 
 function formular(ctx, r) {
@@ -209,7 +209,7 @@ function formular(ctx, r) {
     if (c.fel === "multe") return `<fieldset class="lat"><legend>${c.et}</legend>${c.optiuni.length ? c.optiuni.map(([k, e]) => `<label class="bifa"><input type="checkbox" data-m="${c.k}" value="${k}"${x?.includes(k) ? " checked" : ""}>${esc(e)}</label>`).join("") : `<span class="muted">Nu există nimic de ales.</span>`}</fieldset>`;
     if (c.fel === "bifa") return `<label class="bifa lat"><input type="checkbox" ${a}${x ? " checked" : ""}>${c.et}</label>`;
     const et = `<label for="${id}">${c.et}${c.cerut ? "" : ` <span class="muted">(opțional)</span>`}</label>`;
-    if (c.fel === "ales") return `<div>${et}<select ${a}><option value="">${c.gol || "Alegeți"}</option>${c.optiuni.map(([k, e]) => `<option value="${esc(k)}"${String(k) === String(x ?? "") ? " selected" : ""}>${esc(e)}</option>`).join("")}</select>${aj}</div>`;
+    if (c.fel === "ales") return `<div>${et}<select ${a}><option value="">${c.gol || "Alege"}</option>${c.optiuni.map(([k, e]) => `<option value="${esc(k)}"${String(k) === String(x ?? "") ? " selected" : ""}>${esc(e)}</option>`).join("")}</select>${aj}</div>`;
     return `<div>${et}<input ${a} type="${{ numar: "number", email: "email" }[c.fel] || "text"}" value="${esc(x)}" autocomplete="off"${c.fel === "numar" ? ` min="${c.min}" max="${c.max}" step="1"` : ' maxlength="200"'}>${aj}</div>`;
   };
   corp.innerHTML = `<form novalidate><div class="gest-c"></div>${notaCiorna(ctx)}${r && ["activitati", "sali"].includes(t) ? `<p class="muted">Schimbările se văd imediat și în orarul publicat.</p>` : ""}<p class="err" id="q-er" role="alert"></p><div class="row"><button class="pri" type="submit" id="q-ok">Salvează</button><button type="button" id="q-x">Renunță</button></div></form>`;
@@ -230,13 +230,13 @@ function formular(ctx, r) {
     const cs = campuri(); let rau = null, motiv = "";
     for (const c of cs) {
       const x = v[c.k], gol = x === "" || x == null;
-      if (c.cerut && gol) motiv = `Completați câmpul „${c.et}”.`;
-      else if (c.fel === "numar" && zona.querySelector("#q-" + c.k).validity.badInput) motiv = `La „${c.et}” scrieți un număr.`;
-      else if (c.fel === "numar" && !gol && (!Number.isInteger(+x) || +x < c.min || +x > c.max)) motiv = `La „${c.et}” scrieți un număr întreg între ${c.min} și ${c.max}.`;
+      if (c.cerut && gol) motiv = `Completează câmpul „${c.et}”.`;
+      else if (c.fel === "numar" && zona.querySelector("#q-" + c.k).validity.badInput) motiv = `La „${c.et}” scrie un număr.`;
+      else if (c.fel === "numar" && !gol && (!Number.isInteger(+x) || +x < c.min || +x > c.max)) motiv = `La „${c.et}” scrie un număr întreg între ${c.min} și ${c.max}.`;
       else if (c.fel === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) motiv = "Adresa de email nu este scrisă corect.";
       if (motiv) { rau = c; break; }
     }
-    motiv ||= T.gresit?.(v) || (ctx.ocupat() ? "Se lucrează la orar chiar acum. Încercați din nou după ce se termină." : "");
+    motiv ||= T.gresit?.(v) || (ctx.ocupat() ? "Se lucrează la orar chiar acum. Încearcă din nou după ce se termină." : "");
     er.textContent = motiv;
     if (motiv) { if (rau) zona.querySelector("#q-" + rau.k)?.focus(); return; }
     let date = Object.fromEntries(cs.map((c) => [c.k, c.fel === "numar" || (c.fel === "ales" && /_id$|^semestru$/.test(c.k)) ? (v[c.k] === "" || v[c.k] == null ? null : +v[c.k]) : v[c.k] === "" ? null : v[c.k]]));
@@ -267,13 +267,13 @@ async function stergere(ctx, r) {
   else if (f.blocheaza.length) {
     const scoate = t === "sali" && r.activa;
     corp.innerHTML = `<p><b>${esc(numele)}</b> nu se poate șterge, pentru că apare la:</p><ul>${f.blocheaza.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-      <p>${t === "sali" ? (scoate ? "O puteți însă scoate din folosință: rămâne în istoric, dar nu mai primește ore la generare." : "Este deja scoasă din folosință, deci nu mai primește ore la generare.") : "Mutați sau ștergeți întâi ce este legat de acest rând."}</p>${scoate ? notaCiorna(ctx) : ""}<p class="err" id="q-er" role="alert"></p>
+      <p>${t === "sali" ? (scoate ? "O poți însă scoate din folosință: rămâne în istoric, dar nu mai primește ore la generare." : "Este deja scoasă din folosință, deci nu mai primește ore la generare.") : "Mută sau șterge întâi ce este legat de acest rând."}</p>${scoate ? notaCiorna(ctx) : ""}<p class="err" id="q-er" role="alert"></p>
       <div class="row">${scoate ? `<button class="pri" id="q-scoate">Scoate din folosință</button>` : ""}${inchide}Închide</button></div>`;
-  } else corp.innerHTML = `<p>Ștergeți definitiv <b>${esc(numele)}</b>?</p>${f.dispar.length ? `<p>Se șterg odată cu acest rând:</p><ul>${f.dispar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${notaCiorna(ctx)}<p class="err" id="q-er" role="alert"></p>
+  } else corp.innerHTML = `<p>Ștergi definitiv <b>${esc(numele)}</b>?</p>${f.dispar.length ? `<p>Se șterg odată cu acest rând:</p><ul>${f.dispar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${notaCiorna(ctx)}<p class="err" id="q-er" role="alert"></p>
       <div class="row"><button class="pri" id="q-da">Șterge</button>${inchide}Renunță</button></div>`;
   const er = corp.querySelector("#q-er"), x = corp.querySelector("#q-x");
   x.onclick = () => dlg.close(); x.focus();
-  const porneste = (face, text) => { if (ctx.ocupat()) { er.textContent = "Se lucrează la orar chiar acum. Încercați din nou după ce se termină."; return; } lucreaza(ctx, dlg, er, face, text); };
+  const porneste = (face, text) => { if (ctx.ocupat()) { er.textContent = "Se lucrează la orar chiar acum. Încearcă din nou după ce se termină."; return; } lucreaza(ctx, dlg, er, face, text); };
   if (corp.querySelector("#q-da")) corp.querySelector("#q-da").onclick = () => porneste(() => ctx.sterge(t, r.id), "Șters.");
   if (corp.querySelector("#q-scoate")) corp.querySelector("#q-scoate").onclick = () => porneste(() => ctx.salveaza(t, r.id, { activa: false }), "Sala a fost scoasă din folosință.");
 }

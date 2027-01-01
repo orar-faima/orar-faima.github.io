@@ -20,7 +20,7 @@ function biblioteca() {
   return (incarcata ||= new Promise((ok, nu) => {
     const s = document.createElement("script");
     s.src = "lib/exceljs.min.js"; s.onload = () => ok(window.ExcelJS);
-    s.onerror = () => { incarcata = null; s.remove(); nu(new Error("Nu s-a putut încărca partea de Excel. Verificați conexiunea la internet.")); };
+    s.onerror = () => { incarcata = null; s.remove(); nu(new Error("Nu s-a putut încărca partea de Excel. Verifică conexiunea la internet.")); };
     document.head.append(s);
   }));
 }

@@ -10,8 +10,8 @@ export const priveste = (p, terminal) => CINE[p.pentru].includes(terminal ? term
 export function greseala(lista, an) {
   const [a1, a2] = an.split("-"), min = `${a1}-08-01`, max = `${a2}-12-31`, nume = (p) => `„${p.denumire.trim() || FELURI_PERIOADA[p.fel]}”`;
   for (const [i, p] of lista.entries()) {
-    if (!p.denumire.trim()) return { i, text: "Scrieți un nume pentru fiecare perioadă." };
-    if (!p.de_la || !p.pana_la) return { i, text: `Completați prima și ultima zi pentru ${nume(p)}.` };
+    if (!p.denumire.trim()) return { i, text: "Scrie un nume pentru fiecare perioadă." };
+    if (!p.de_la || !p.pana_la) return { i, text: `Completează prima și ultima zi pentru ${nume(p)}.` };
     if (p.de_la > p.pana_la) return { i, text: `La ${nume(p)}, ultima zi este înaintea primei zile.` };
     if (p.de_la < min || p.pana_la > max) return { i, text: `${nume(p)} nu este în anul universitar ${an}.` };
   }
