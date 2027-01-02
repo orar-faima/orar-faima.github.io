@@ -13,11 +13,21 @@ export const PONDERI_IMPLICITE = {
   schimbare_cladire: 40,// mutare între clădiri în aceeași zi
   zi_cu_o_activitate: 8,// drum la facultate pentru o singură activitate
   peste_4_pe_zi: 30,    // fiecare activitate peste 4 (8 ore) într-o zi
+  zi_incarcata: 150,    // zi prea încărcată pentru o semigrupă (vezi LIMITE); peste „mutare”, ca o oră să plece din ea dacă are unde
+  zi_incarcata_cadru: 150, // la fel, pentru un cadru didactic
+  zi_plina: 0,          // zi de 8 ore pentru o semigrupă; contează doar cu opțiunea evita_zile_pline
+  zi_plina_cadru: 0,    // la fel, pentru un cadru didactic
   slot_seara: 6,        // 18:00-20:00
   slot_dimineata: 2,    // 08:00-10:00
   fereastra_cadru: 3,   // interval gol între orele unui cadru didactic
   sala_prea_mare: 0.02, // per loc liber, ca să rămână sălile mari pentru serii mari
 };
+
+// Opțiunea „evita_zile_pline”: împarte și zilele de 8 ore, dar fără să umple orarul de ferestre sau de zile cu o singură oră.
+export const PONDERI_ZILE_PLINE = { zi_plina: 30, zi_plina_cadru: 30, fereastra: 40, zi_cu_o_activitate: 20 };
+
+// Când este o zi prea încărcată: peste atâtea ore sau de la atâtea intervale legate. Aceleași limite dau și avertismentele din aplicație.
+export const LIMITE = { la_rand: 5, ore_studenti: 10, ore_cadre: 8 };
 
 const ZILE = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
 const ORE = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00"];
@@ -36,7 +46,7 @@ function rng(seed) { // mulberry32, ca rezultatul să fie identic la fiecare rul
 const lista = (s) => (s || "").split(",").map((x) => x.trim()).filter(Boolean);
 
 export function genereaza(date, optiuni = {}) {
-  const W = { ...PONDERI_IMPLICITE, ...(optiuni.ponderi || {}) };
+  const W = { ...PONDERI_IMPLICITE, ...(optiuni.evita_zile_pline ? PONDERI_ZILE_PLINE : {}), ...(optiuni.ponderi || {}) };
   const rand = rng(optiuni.seed ?? 2026);
   const iteratii = optiuni.iteratii ?? 30000;
 
@@ -150,30 +160,42 @@ export function genereaza(date, optiuni = {}) {
     return c;
   }
   // indicatorii unei zile pentru o listă de intervale ocupate (pe paritate)
-  function ziInfo(getIds, zi, cuCladiri) {
-    const r = { ferestre: 0, cladiri: 0, unice: 0, peste: 0 };
+  function ziInfo(getIds, zi, cuCladiri, maxOre) {
+    const r = { ferestre: 0, cladiri: 0, unice: 0, peste: 0, incarcata: 0, plina: 0 };
     for (const p of [1, 2]) {
-      let prim = -1, ultim = -1, n = 0, cl = null;
+      let prim = -1, ultim = -1, n = 0, cl = null, laRand = 0, maxRand = 0;
       for (let s = 0; s < NS; s++) {
         const ids = getIds(zi * NS + s).filter((id) => loc.get(id).mask & p);
-        if (!ids.length) continue;
-        if (prim < 0) prim = s; ultim = s; n++;
+        if (!ids.length) { laRand = 0; continue; }
+        if (prim < 0) prim = s; ultim = s; n++; maxRand = Math.max(maxRand, ++laRand);
         if (cuCladiri) {
           const c = salaById.get(loc.get(ids[0]).sala).cladire;
           if (cl && c !== cl) r.cladiri += 0.5; cl = c;
         }
       }
       if (n) { r.ferestre += (ultim - prim + 1 - n) / 2; if (n === 1) r.unice += 0.5; if (n > 4) r.peste += (n - 4) / 2; }
+      if (n * 2 > maxOre || maxRand >= LIMITE.la_rand) r.incarcata += 0.5; else if (n >= 4) r.plina += 0.5;
     }
     return r;
   }
   const idsUnit = (u) => (t) => (occU.get(u * NT + t) || []).filter((id) => !act.get(id).facultativ);
   const idsCadru = (c) => (t) => occC.get(c * NT + t) || [];
   function costUnitZi(u, zi) {
-    const r = ziInfo(idsUnit(u), zi, true);
-    return r.ferestre * W.fereastra + r.cladiri * W.schimbare_cladire + r.unice * W.zi_cu_o_activitate + r.peste * W.peste_4_pe_zi;
+    const r = ziInfo(idsUnit(u), zi, true, LIMITE.ore_studenti);
+    return r.ferestre * W.fereastra + r.cladiri * W.schimbare_cladire + r.unice * W.zi_cu_o_activitate + r.peste * W.peste_4_pe_zi
+      + r.incarcata * W.zi_incarcata + r.plina * W.zi_plina;
   }
-  const costCadruZi = (c, zi) => ziInfo(idsCadru(c), zi, false).ferestre * W.fereastra_cadru;
+  const costCadruZi = (c, zi) => {
+    const r = ziInfo(idsCadru(c), zi, false, LIMITE.ore_cadre);
+    return r.ferestre * W.fereastra_cadru + r.incarcata * W.zi_incarcata_cadru + r.plina * W.zi_plina_cadru;
+  };
+  // cât de încărcată este ziua pentru cei de la activitatea x (pentru motivul unei mutări)
+  function ziGrea(x, zi) {
+    const grea = (r) => r.incarcata + (optiuni.evita_zile_pline ? r.plina : 0);
+    let g = grea(ziInfo(idsCadru(x.cadru), zi, false, LIMITE.ore_cadre));
+    if (!x.facultativ) for (const u of x.units) g += grea(ziInfo(idsUnit(u), zi, true, LIMITE.ore_studenti));
+    return g;
+  }
   function costZile(x, zile) {
     let c = 0;
     for (const zi of zile) {
@@ -344,9 +366,11 @@ export function genereaza(date, optiuni = {}) {
     const b = celMaiBun(x, vechi);
     const deltaScoatere = costFara - costCu;
     if (b && deltaScoatere + b.cost < -1e-3) {
+      const faraX = ziGrea(x, ziV); pune(x, vechi); const descarca = ziGrea(x, ziV) > faraX; scoate(x);
       pune(x, b); mutariOpt++;
       if (!motiv.has(x.id) && x.prev && b.t !== x.prev.t) motiv.set(x.id, culoare(x.cadru, x.prev.t) === "portocaliu" && culoare(x.cadru, b.t) !== "portocaliu"
         ? `${cadre.get(x.cadru).nume} preferă să evite ${ZILE[Math.floor(x.prev.t / NS)]} ${ORE[x.prev.t % NS]} (portocaliu)`
+        : descarca && Math.floor(b.t / NS) !== ziV ? `mutat ca ${ZILE[ziV].toLowerCase()} să nu fie o zi prea încărcată`
         : "mutat ca să scadă ferestrele / drumurile între clădiri");
     } else pune(x, vechi);
   }
@@ -416,11 +440,12 @@ export function verifica(rez, date) {
   for (const r of rez) if (r.zi != null && !r.facultativ) for (const u of r.semigrupe) {
     for (const p of [1, 2]) if (masca(r.saptamani) & p) (pe.get(`${u}|${r.zi}|${p}`) || pe.set(`${u}|${r.zi}|${p}`, []).get(`${u}|${r.zi}|${p}`)).push(r);
   }
-  let ferestre = 0, schimbari = 0, zileUnice = 0;
+  let ferestre = 0, schimbari = 0, zileUnice = 0, zile8 = 0;
   for (const l of pe.values()) {
     const sl = [...new Set(l.map((r) => r.slot))].sort((a, b) => a - b);
     ferestre += (sl[sl.length - 1] - sl[0] + 1 - sl.length) / 2;
     if (sl.length === 1) zileUnice += 0.5;
+    if (sl.length >= 4) zile8 += 0.5;
     const ord = [...l].sort((a, b) => a.slot - b.slot);
     for (let i = 1; i < ord.length; i++) if (ord[i].slot !== ord[i - 1].slot && ord[i].cladire !== ord[i - 1].cladire) schimbari += 0.5;
   }
@@ -432,6 +457,7 @@ export function verifica(rez, date) {
     ferestre_semigrupe: ferestre,
     schimbari_cladire: schimbari,
     zile_cu_o_activitate: zileUnice,
+    zile_8_ore: zile8, // semigrupă × zi cu cel puțin 8 ore
     portocalii: nr((r) => r.culoare_cadru === "portocaliu"),
     verzi: nr((r) => r.culoare_cadru === "verde"),
     pe_stare: Object.fromEntries([...new Set(rez.map((r) => r.stare))].map((s) => [s, nr((r) => r.stare === s)])),

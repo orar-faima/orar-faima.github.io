@@ -7,8 +7,8 @@
 <meta name="description" content="Aplicație web pentru orarul unei facultăți: administratorul generează și publică orarul, cadrele didactice își colorează intervalele preferate într-un calendar săptămânal, iar studenții își văd orarul grupei. Grilă săptămânală luni–vineri, 08–20, cu intervale de câte două ore.">
 <link rel="icon" href="img/faima.png">
 <link rel="preload" href="font/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=a8deceb2c9">
-<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=a8deceb2c9","./cifre.js":"./cifre.js?v=a8deceb2c9","./config.js":"./config.js?v=a8deceb2c9","./date.js":"./date.js?v=a8deceb2c9","./diagonala.js":"./diagonala.js?v=a8deceb2c9","./excel.js":"./excel.js?v=a8deceb2c9","./generator.js":"./generator.js?v=a8deceb2c9","./gestiune.js":"./gestiune.js?v=a8deceb2c9","./intrare.js":"./intrare.js?v=a8deceb2c9","./mutare.js":"./mutare.js?v=a8deceb2c9","./sali.js":"./sali.js?v=a8deceb2c9","./structura.js":"./structura.js?v=a8deceb2c9"}}</script>
+<link rel="stylesheet" href="style.css?v=6a360d1858">
+<script type="importmap">{"imports":{"./calendar.js":"./calendar.js?v=6a360d1858","./cifre.js":"./cifre.js?v=6a360d1858","./config.js":"./config.js?v=6a360d1858","./date.js":"./date.js?v=6a360d1858","./diagonala.js":"./diagonala.js?v=6a360d1858","./excel.js":"./excel.js?v=6a360d1858","./generator.js":"./generator.js?v=6a360d1858","./gestiune.js":"./gestiune.js?v=6a360d1858","./intrare.js":"./intrare.js?v=6a360d1858","./mutare.js":"./mutare.js?v=6a360d1858","./sali.js":"./sali.js?v=6a360d1858","./structura.js":"./structura.js?v=6a360d1858"}}</script>
 <script>try{const t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
@@ -23,11 +23,11 @@
 <main class="wrap" id="app"><p class="muted" id="incarc">Se încarcă datele…</p></main>
 <script src="lib/supabase.js"></script>
 <script>
-window.VERSIUNE="a8deceb2c9";
+window.VERSIUNE="6a360d1858";
 // dacă aplicația nu pornește (fișier lipsă sau vechi, fără internet), spune asta în loc să rămână la „Se încarcă”
 (function(){const spune=()=>{const p=document.getElementById("incarc");if(p&&!window.PORNITA)p.innerHTML='Aplicația nu a pornit. <button type="button" onclick="location.reload()">Reîncarcă pagina</button>'};
 addEventListener("error",spune,true);setTimeout(spune,15000)})();
 </script>
-<script type="module" src="app.js?v=a8deceb2c9"></script>
+<script type="module" src="app.js?v=6a360d1858"></script>
 </body>
 </html>

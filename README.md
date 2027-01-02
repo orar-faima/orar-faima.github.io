@@ -30,7 +30,7 @@ Orarul public al unei grupe: `?grupa=IEI1-1` sau `?grupa=IEI1-1a`, dacă adminis
 Rulare locală: `python3 -m http.server` în acest folder, apoi http://localhost:8000.
 
 ## Scenarii adăugate pe 31.12.2026 (fără modificări în baza de date)
-- **Zile prea încărcate** (Generare și fereastra de mutare): avertismente, nu blochează. Limitele sunt în `sali.js`, constanta `LIMITE`.
+- **Zile prea încărcate** (Generare și fereastra de mutare): avertismente, nu blochează. Limitele sunt în `generator.js`, constanta `LIMITE`, iar generatorul ține cont de ele. Comutatorul „Evită și zilele de 8 ore” din Generare împarte și zilele de 8 ore.
 - **Șablon de disponibilitate** (profesor): zilele și orele alese rămân libere, restul devine roșu.
 - **Listă pe zile**, începând cu ziua de azi: mereu pe telefon, la cerere pe calculator.
 - **Programul zilei** (administrator): orele dintr-o dată, pe intervale și săli, cu printare.

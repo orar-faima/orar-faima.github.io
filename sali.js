@@ -1,4 +1,6 @@
 // Săli libere și încărcarea sălilor și a cadrelor, calculate din orarul afișat.
+import { LIMITE } from "./generator.js";
+
 const lista = (s) => (s || "").split(",").map((x) => x.trim()).filter(Boolean);
 const ore = (r) => (r.saptamani === "toate" ? 2 : 1); // în medie pe săptămână
 
@@ -26,7 +28,7 @@ export function incarcareCadre(rezultat, date) {
 }
 
 // ---------------------------------------------------------------- zile prea încărcate (doar avertismente, nu blochează nimic)
-export const LIMITE = { la_rand: 5, ore_studenti: 10, ore_cadre: 8 }; // intervale legate; ore pe zi peste care apare avertismentul
+export { LIMITE }; // aceleași limite de care ține cont și generatorul
 // Întoarce [{ cine, zi, ore, la_rand, saptamani }]; facultativele nu se pun la socoteala semigrupei.
 export function zileIncarcate(rezultat, date) {
   const out = [];

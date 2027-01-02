@@ -1037,9 +1037,9 @@ function fereastraMutare(id) {
     if (proba) {
       const acelasi = x.interval_id === ales && x.saptamani === sapt && x.sala === sala;
       nou = acelasi ? null : muta(O, D, id, { interval_id: ales, saptamani: sapt, sala });
-      const a = O.statistici, b = nou?.statistici, dif = (k, t) => (b[k] === a[k] ? "" : `<li class="${b[k] > a[k] ? "rau" : "bun"}">${!a[k] ? `apar ${t}` : !b[k] ? `dispar toate cazurile de: ${t}` : `${cuCat(b[k], a[k])} mai ${b[k] > a[k] ? "multe" : "puține"} ${t}`}</li>`);
+      const a = O.statistici, b = nou?.statistici, dif = (k, t) => (a[k] === undefined || b[k] === a[k] ? "" : `<li class="${b[k] > a[k] ? "rau" : "bun"}">${!a[k] ? `apar ${t}` : !b[k] ? `dispar toate cazurile de: ${t}` : `${cuCat(b[k], a[k])} mai ${b[k] > a[k] ? "multe" : "puține"} ${t}`}</li>`);
       const plus = nou ? zileIncarcate(nou.rezultat, D).filter((q) => !zileIncarcate(O.rezultat, D).some((w) => w.cine === q.cine && w.zi === q.zi)) : [];
-      const efect = nou && plus.map((q) => `<li class="rau">zi prea încărcată: ${esc(q.cine)}, ${ZILE[q.zi - 1].toLowerCase()}, ${q.ore} ore</li>`).join("") + dif("ferestre_semigrupe", "pauze goale între ore, pentru studenți") + dif("schimbari_cladire", "drumuri între clădiri, pentru studenți") + dif("zile_cu_o_activitate", "zile în care studenții vin pentru o singură oră") + dif("portocalii", "ore nedorite de profesori") + dif("verzi", "ore preferate de profesori").replace(/class="(rau|bun)"/, (m, c) => `class="${c === "rau" ? "bun" : "rau"}"`);
+      const efect = nou && plus.map((q) => `<li class="rau">zi prea încărcată: ${esc(q.cine)}, ${ZILE[q.zi - 1].toLowerCase()}, ${q.ore} ore</li>`).join("") + dif("ferestre_semigrupe", "pauze goale între ore, pentru studenți") + dif("schimbari_cladire", "drumuri între clădiri, pentru studenți") + dif("zile_8_ore", "zile de cel puțin 8 ore, pentru studenți") + dif("zile_cu_o_activitate", "zile în care studenții vin pentru o singură oră") + dif("portocalii", "ore nedorite de profesori") + dif("verzi", "ore preferate de profesori").replace(/class="(rau|bun)"/, (m, c) => `class="${c === "rau" ? "bun" : "rau"}"`);
       jos = `<div class="row filtre"><label class="filtru"><span>Sală</span><select id="mt-sala">${loc.sali.map((s) => `<option${s.cod === sala ? " selected" : ""} value="${esc(s.cod)}">${esc(s.cod)} (${s.capacitate} locuri)</option>`).join("")}</select></label>
         <button class="pri" id="mt-ok" ${nou ? "" : "disabled"}>Mută ${ZILE[Math.floor((ales - 1) / 6)]} ${ORE[(ales - 1) % 6]}</button></div>
         ${nou ? (efect ? `<ul class="efect">${efect}</ul>` : `<p class="muted">Pentru studenți și profesori, orarul rămâne la fel de bun.</p>`) : `<p class="muted">Este locul actual. Alege altă sală sau alt interval.</p>`}`;
@@ -1073,6 +1073,7 @@ function alerteHtml(R) {
 
 // ------------------------------------------------------------------ admin: generare
 let ultim = null;
+let zilePline = false; try { zilePline = localStorage.getItem("zile-pline") === "1"; } catch {}
 // cerc de progres pentru „99,4%” sau „200/200”; pentru numere simple nu apare
 function inel(v) {
   const m = /^([\d,]+)%$/.exec(v), f = /^(\d+)\/(\d+)$/.exec(v), p = m ? parseFloat(m[1].replace(",", ".")) : f ? (100 * f[1]) / (f[2] || 1) : null;
@@ -1101,9 +1102,10 @@ function vGenerare() {
   const curHtml = !cur ? `<p class="muted">Încă nu există un orar publicat. Apasă „Generează”.</p>` : statsHtml(cur) +
     (cur.statistici.probleme_obligatorii.length ? `<div class="note"><b>De rezolvat:</b><br>${cur.statistici.probleme_obligatorii.map(esc).join("<br>")}</div>` : `<p class="ok">Toate regulile obligatorii sunt respectate.</p>`) + (AFIS.alarme ? alerteHtml(cur.rezultat) : "");
   $("vz").innerHTML = `<h2>Generează orarul</h2>
-    <p class="muted">Generatorul pornește de la orarul de anul trecut, păstrează tot ce se poate și mută doar ce nu mai merge. Folosește preferințele salvate acum de cadre.</p>
+    <p class="muted">Generatorul pornește de la orarul de anul trecut, păstrează tot ce se poate și mută doar ce nu mai merge. Folosește preferințele salvate acum de cadre și evită zilele prea încărcate.</p>
     ${manuale(cur) ? `<div class="note">Orarul are mutări manuale. O generare nouă pornește din nou de la orarul de anul trecut și păstrează doar orele blocate cu lacăt.</div>` : ""}
     ${blocateHtml(cur)}
+    <div class="aspect"><label><input type="checkbox" role="switch" id="g-pline"${zilePline ? " checked" : ""}${seGenereaza ? " disabled" : ""}><span><b>Evită și zilele de 8 ore</b><br><span class="muted">Zilele grele se împart pe mai multe zile. În schimb, studenții pot avea mai puține zile libere și se mută câteva ore în plus. Se aplică la următoarea generare.</span></span></label></div>
     <div class="row"><button class="pri" id="g-run"${sePublica || seGenereaza ? " disabled" : ""}>${seGenereaza ? `<span class="spin"></span> Se generează…` : "Generează din nou"}</button>
       <button id="g-pub" ${ultim && !sePublica && !seGenereaza ? "" : "disabled"}>Publică acest orar</button>
       <span id="g-st" class="muted" role="status">${ultim ? "Ciornă încă nepublicată." : ORAR ? `Orarul publicat: generat ${esc(ORAR.generat_la)}.` : ""}</span></div>
@@ -1115,10 +1117,11 @@ function vGenerare() {
     vGenerare(); $("g-st").textContent = m; if ($("g-blocate")) $("g-blocate").open = true;
   }));
   leagaAspect($("vz"), () => { vGenerare(); $("vz").querySelector("[data-aspect]")?.focus({ preventScroll: true }); });
+  $("g-pline").onchange = (e) => { zilePline = e.target.checked; try { localStorage.setItem("zile-pline", zilePline ? "1" : "0"); } catch {} };
   $("g-run").onclick = async () => {
-    const b = $("g-run"), st = $("g-st"); b.disabled = $("g-pub").disabled = true; b.innerHTML = `<span class="spin"></span> Se generează…`;
+    const b = $("g-run"), st = $("g-st"); b.disabled = $("g-pub").disabled = $("g-pline").disabled = true; b.innerHTML = `<span class="spin"></span> Se generează…`;
     seGenereaza = true;
-    const gata = (text) => { seGenereaza = false; if (tab !== "gen" || !$("g-run")) return; st.textContent = text; b.disabled = false; b.textContent = "Generează din nou"; $("g-pub") && ($("g-pub").disabled = !ultim); };
+    const gata = (text) => { seGenereaza = false; if (tab !== "gen" || !$("g-run")) return; st.textContent = text; b.disabled = $("g-pline").disabled = false; b.textContent = "Generează din nou"; $("g-pub") && ($("g-pub").disabled = !ultim); };
     try {
       const r = await incarca(); // preferințele pot fi salvate între timp de pe alte calculatoare
       if (!r.cont) throw new Error("Sesiunea a expirat. Ieși și intră din nou în cont.");
@@ -1127,7 +1130,7 @@ function vGenerare() {
     const w = new Worker(`worker.js?v=${window.VERSIUNE}`, { type: "module" });
     w.onmessage = (e) => { w.terminate(); seGenereaza = false; if (!user) return; ultim = e.data; pasi = []; refa = []; if (tab === "gen") vGenerare(); else if (tab === "acasa") vAcasa(); else if (tab === "orar" && !vazut) vAdminOrar(); };
     w.onerror = (e) => { w.terminate(); gata("Eroare la generare: " + e.message); };
-    w.postMessage({ ...D, blocate: BLOCATE || [] });
+    w.postMessage({ ...D, blocate: BLOCATE || [], evita_zile_pline: zilePline });
   };
   $("g-pub").onclick = async () => {
     $("g-pub").disabled = $("g-run").disabled = true; $("g-st").textContent = "Se publică…";
